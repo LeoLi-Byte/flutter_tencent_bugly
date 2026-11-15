@@ -139,6 +139,7 @@ await FlutterTencentBugly.log(
 | `putUserData`    | `({required String key, required String value})`                                                                                     | Sets custom key-value data, uploaded with crash reports.                                                                                                |
 | `postException`  | `({required dynamic message, required dynamic detail, dynamic type, Map<String, dynamic>? extra})`                                   | Reports a custom exception.                                                                                                                             |
 | `log`            | `({required String tag, required String message, LogLevel level = LogLevel.INFO})`                                                   | Prints a Bugly log, uploaded with crash reports.                                                                                                        |
+| `testJavaCrash`  | `() → Future<void>`                                                                                                                  | Triggers a native Java crash to verify the crash-reporting pipeline. **Android only.** The app terminates immediately; debug use only.                  |
 | `runGuarded`     | `<T>(ValueGetter<T> body, {FlutterExceptionHandler? onException, String? filterPattern, bool reportInDebugMode = false})`            | Equivalent to `runZonedGuarded`: runs `body` while capturing and reporting framework and async exceptions. Pure Dart; never crosses the method channel. |
 
 ### `FlutterTencentBuglyConfig` (common)
@@ -153,15 +154,20 @@ await FlutterTencentBugly.log(
 
 ### `FlutterTencentBuglyAndroidConfig`
 
-| Name                       | Type      | Default  | Description                                         |
-|----------------------------|-----------|----------|-----------------------------------------------------|
-| `appId`                    | `String`  | required | The App ID registered on the Bugly console.         |
-| `packageName`              | `String?` | `null`   | Package name.                                       |
-| `deviceModel`              | `String?` | `null`   | Device model.                                       |
-| `reportDelay`              | `int`     | `0`      | Init delay interval, in seconds.                    |
-| `enableCatchAnrTrace`      | `bool`    | `false`  | Whether to capture the system trace file on ANR.    |
-| `enableRecordAnrMainStack` | `bool`    | `true`   | Whether to record the main-thread stack during ANR. |
-| `isLogUpload`              | `bool`    | `true`   | Whether to upload custom logs to Bugly.             |
+| Name                          | Type      | Default  | Description                                                                                                     |
+|-------------------------------|-----------|----------|-----------------------------------------------------------------------------------------------------------------|
+| `appId`                       | `String`  | required | The App ID registered on the Bugly console.                                                                     |
+| `packageName`                 | `String?` | `null`   | Package name.                                                                                                   |
+| `deviceModel`                 | `String?` | `null`   | Device model.                                                                                                   |
+| `reportDelay`                 | `int`     | `0`      | Init delay interval, in seconds.                                                                                |
+| `enableCatchAnrTrace`         | `bool`    | `false`  | Whether to capture the system trace file on ANR.                                                                |
+| `enableRecordAnrMainStack`    | `bool`    | `true`   | Whether to record the main-thread stack during ANR.                                                             |
+| `isLogUpload`                 | `bool`    | `true`   | Whether to upload custom logs to Bugly.                                                                         |
+| `enablePersonalInfoCollect`   | `bool`    | `true`   | Whether to collect personal info such as device model and OS version; disabled fields are filled with "unknow". |
+| `enableAnrProcessInfoCollect` | `bool`    | `true`   | Whether to collect app process state during ANR detection; disabling affects ANR accuracy.                      |
+| `enableAllThreadStackOnCrash` | `bool`    | `true`   | Whether to capture all thread stacks on crash.                                                                  |
+| `enableAllThreadStackOnAnr`   | `bool`    | `true`   | Whether to capture all thread stacks on ANR.                                                                    |
+| `logCacheSize`                | `int?`    | `null`   | BuglyLog in-memory cache size in bytes (0–30K); null keeps the SDK default (10K).                               |
 
 ### `FlutterTencentBuglyIOSConfig`
 
@@ -174,6 +180,40 @@ await FlutterTencentBugly.log(
 | `unexpectedTerminatingDetectionEnable` | `bool`   | `true`   | Abnormal-termination event recording switch.                                                            |
 | `viewControllerTrackingEnable`         | `bool`   | `true`   | View controller tracking switch.                                                                        |
 | `reportLogLevel`                       | `int`    | `0`      | Controls custom log reporting (`BuglyLogLevel`): 0 Silent, 1 Error, 2 Warn, 3 Info, 4 Debug, 5 Verbose. |
+
+#### Personal info collection switches (privacy)
+
+All fields below are nullable; `null` (the default) means the native API is not called and the SDK
+default (everything collected) is kept. `enableAllPersonalInfoCollection` is the master switch:
+natively the master switch is applied first, then each individual switch, so a non-null individual
+value overrides the master. All switches only take effect before SDK initialization.
+
+| Name                              | Type    | Default | Description                                                  |
+|-----------------------------------|---------|---------|--------------------------------------------------------------|
+| `enableAllPersonalInfoCollection` | `bool?` | `null`  | Master switch for all personal-info collection.              |
+| `enableSystemVersion`             | `bool?` | `null`  | Whether to collect the OS version.                           |
+| `enableSystemVersionCode`         | `bool?` | `null`  | Whether to collect the OS internal build version.            |
+| `enableDeviceModel`               | `bool?` | `null`  | Whether to collect the device model.                         |
+| `enableFreeMemory`                | `bool?` | `null`  | Whether to collect free/total memory.                        |
+| `enableDiskSpace`                 | `bool?` | `null`  | Whether to collect free disk space.                          |
+| `enableNetworkType`               | `bool?` | `null`  | Whether to collect network/Wi-Fi state.                      |
+| `enableCpuInfo`                   | `bool?` | `null`  | Whether to collect CPU attributes.                           |
+| `enableProcessMemory`             | `bool?` | `null`  | Whether to collect process memory (used and virtual memory). |
+| `enableJailbreakStatus`           | `bool?` | `null`  | Whether to collect jailbreak status.                         |
+| `enableCountryCode`               | `bool?` | `null`  | Whether to collect the region code.                          |
+
+#### Other behavior options
+
+All fields below are nullable; `null` (the default) keeps the SDK default.
+
+| Name                         | Type            | Default | Description                                                                 |
+|------------------------------|-----------------|---------|-----------------------------------------------------------------------------|
+| `excludeModuleFilter`        | `List<String>?` | `null`  | Crash reports whose stack module name matches any keyword are not uploaded. |
+| `consoleLogEnable`           | `bool?`         | `null`  | Console-log upload switch (enabled by default in the SDK).                  |
+| `cppNewOptEnable`            | `bool?`         | `null`  | New C++ exception capture switch (enabled by default in the SDK).           |
+| `crashAbortTimeout`          | `int?`          | `null`  | Crash-exit timeout in seconds (SDK default 5); `0` disables auto-abort.     |
+| `crashServerUrl`             | `String?`       | `null`  | Custom network / crash-report server URL.                                   |
+| `customizedBundleIdentifier` | `String?`       | `null`  | Custom bundle identifier for console aggregation.                           |
 
 ### `LogLevel`
 

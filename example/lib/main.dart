@@ -249,6 +249,13 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                         throw StateError('IgnoreMe: 该异常会被 filterPattern 过滤');
                       },
                     ),
+                    _ActionButton(
+                      label: '触发 Java 崩溃 (Android)',
+                      onPressed: () {
+                        _addLog('💥 触发原生 Java 崩溃，App 将立即退出，重启后可在 Bugly 后台查看');
+                        FlutterTencentBugly.testJavaCrash();
+                      },
+                    ),
                   ],
                 ),
               ],

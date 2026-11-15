@@ -50,6 +50,9 @@ class MockFlutterTencentBuglyPlatform with MockPlatformInterfaceMixin implements
   Future<void> log({required String tag, required String message, LogLevel level = .INFO}) => Future<void>.value();
 
   @override
+  Future<void> testJavaCrash() => Future<void>.value();
+
+  @override
   void runGuarded<T>(
     ValueGetter<T> body, {
     FlutterExceptionHandler? onException,

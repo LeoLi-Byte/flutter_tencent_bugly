@@ -134,6 +134,7 @@ await FlutterTencentBugly.log(
 | `putUserData`    | `({required String key, required String value})`                                                                                     | 设置自定义 Key-Value 数据，发生 Crash 时随之上报                                           |
 | `postException`  | `({required dynamic message, required dynamic detail, dynamic type, Map<String, dynamic>? extra})`                                   | 上报自定义异常                                                                     |
 | `log`            | `({required String tag, required String message, LogLevel level = LogLevel.INFO})`                                                   | 输出 Bugly 日志，发生 Crash 时随之上报                                                  |
+| `testJavaCrash`  | `() → Future<void>`                                                                                                                  | 主动触发一次原生 Java 崩溃，用于验证崩溃上报链路。**仅支持 Android**，调用后 App 立即崩溃，仅限调试阶段使用           |
 | `runGuarded`     | `<T>(ValueGetter<T> body, {FlutterExceptionHandler? onException, String? filterPattern, bool reportInDebugMode = false})`            | 等同于 `runZonedGuarded`：运行 `body` 并捕获上报框架异常与异步异常。纯 Dart 实现，不经过方法通道            |
 
 ### `FlutterTencentBuglyConfig`（公共配置）
@@ -148,15 +149,20 @@ await FlutterTencentBugly.log(
 
 ### `FlutterTencentBuglyAndroidConfig`
 
-| 名称                         | 类型        | 默认值     | 说明                        |
-|----------------------------|-----------|---------|---------------------------|
-| `appId`                    | `String`  | 必填      | 在 Bugly 平台创建产品时申请的 App ID |
-| `packageName`              | `String?` | `null`  | 包名                        |
-| `deviceModel`              | `String?` | `null`  | 设备型号                      |
-| `reportDelay`              | `int`     | `0`     | 初始化延迟间隔，单位为秒              |
-| `enableCatchAnrTrace`      | `bool`    | `false` | ANR 时是否获取系统 trace 文件      |
-| `enableRecordAnrMainStack` | `bool`    | `true`  | 是否获取 ANR 过程中的主线程堆栈        |
-| `isLogUpload`              | `bool`    | `true`  | 是否上传自定义日志到 Bugly          |
+| 名称                            | 类型        | 默认值     | 说明                                                      |
+|-------------------------------|-----------|---------|---------------------------------------------------------|
+| `appId`                       | `String`  | 必填      | 在 Bugly 平台创建产品时申请的 App ID                               |
+| `packageName`                 | `String?` | `null`  | 包名                                                      |
+| `deviceModel`                 | `String?` | `null`  | 设备型号                                                    |
+| `reportDelay`                 | `int`     | `0`     | 初始化延迟间隔，单位为秒                                            |
+| `enableCatchAnrTrace`         | `bool`    | `false` | ANR 时是否获取系统 trace 文件                                    |
+| `enableRecordAnrMainStack`    | `bool`    | `true`  | 是否获取 ANR 过程中的主线程堆栈                                      |
+| `isLogUpload`                 | `bool`    | `true`  | 是否上传自定义日志到 Bugly                                        |
+| `enablePersonalInfoCollect`   | `bool`    | `true`  | 是否采集手机型号、系统版本等个人信息；关闭后相关字段以 unknow 填充                   |
+| `enableAnrProcessInfoCollect` | `bool`    | `true`  | ANR 判断时是否获取 App 进程状态信息；关闭会影响 ANR 判断准确性                  |
+| `enableAllThreadStackOnCrash` | `bool`    | `true`  | Crash 时是否获取全部线程堆栈                                       |
+| `enableAllThreadStackOnAnr`   | `bool`    | `true`  | ANR 时是否获取全部线程堆栈                                         |
+| `logCacheSize`                | `int?`    | `null`  | BuglyLog 日志内存缓存大小，单位字节，范围 0-30K；为 null 时使用 SDK 默认值（10K） |
 
 ### `FlutterTencentBuglyIOSConfig`
 
@@ -169,6 +175,38 @@ await FlutterTencentBugly.log(
 | `unexpectedTerminatingDetectionEnable` | `bool`   | `true` | 非正常退出事件记录开关                                                                 |
 | `viewControllerTrackingEnable`         | `bool`   | `true` | 页面信息记录开关                                                                    |
 | `reportLogLevel`                       | `int`    | `0`    | 控制自定义日志上报（`BuglyLogLevel`）：0 Silent、1 Error、2 Warn、3 Info、4 Debug、5 Verbose |
+
+#### 个人信息采集开关（合规）
+
+以下字段均可空，默认 `null` 表示不调用原生接口、保留 SDK 默认值（默认全部采集）。
+`enableAllPersonalInfoCollection` 为总开关：原生侧先应用总开关，再应用各单项，因此单项的非空值会覆盖总开关。所有开关仅在 SDK 初始化前生效。
+
+| 名称                                | 类型      | 默认值    | 说明                    |
+|-----------------------------------|---------|--------|-----------------------|
+| `enableAllPersonalInfoCollection` | `bool?` | `null` | 个人信息采集总开关             |
+| `enableSystemVersion`             | `bool?` | `null` | 是否采集操作系统版本            |
+| `enableSystemVersionCode`         | `bool?` | `null` | 是否采集操作系统内部版本号（Build）  |
+| `enableDeviceModel`               | `bool?` | `null` | 是否采集设备型号              |
+| `enableFreeMemory`                | `bool?` | `null` | 是否采集剩余内存/总内存          |
+| `enableDiskSpace`                 | `bool?` | `null` | 是否采集剩余磁盘空间            |
+| `enableNetworkType`               | `bool?` | `null` | 是否采集网络/WiFi 状态        |
+| `enableCpuInfo`                   | `bool?` | `null` | 是否采集 CPU 属性           |
+| `enableProcessMemory`             | `bool?` | `null` | 是否采集进程内存状态（占用内存、虚拟内存） |
+| `enableJailbreakStatus`           | `bool?` | `null` | 是否采集越狱状态              |
+| `enableCountryCode`               | `bool?` | `null` | 是否采集地区编码              |
+
+#### 其他行为配置
+
+以下字段均可空，默认 `null` 表示保留 SDK 默认值。
+
+| 名称                           | 类型              | 默认值    | 说明                                          |
+|------------------------------|-----------------|--------|---------------------------------------------|
+| `excludeModuleFilter`        | `List<String>?` | `null` | 崩溃堆栈模块名命中其中任一关键字时不上报                        |
+| `consoleLogEnable`           | `bool?`         | `null` | 控制台日志上报开关（SDK 默认开启）                         |
+| `cppNewOptEnable`            | `bool?`         | `null` | C++ 异常新捕获方式开关（SDK 默认开启）                     |
+| `crashAbortTimeout`          | `int?`          | `null` | 崩溃退出超时，单位秒，SDK 默认 5 秒；设为 `0` 表示不自动 abort 进程 |
+| `crashServerUrl`             | `String?`       | `null` | 自定义联网、崩溃上报域名                                |
+| `customizedBundleIdentifier` | `String?`       | `null` | 自定义 Bundle Identifier，用于后台聚合展示              |
 
 ### `LogLevel`
 

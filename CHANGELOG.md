@@ -1,3 +1,48 @@
+## Unreleased
+
+### iOS
+
+* New `FlutterTencentBuglyIOSConfig` personal-info collection switches (all nullable, applied
+  before `Bugly.start`; `null` keeps the SDK default of collecting everything). A master switch
+  `enableAllPersonalInfoCollection` is applied first and overridden by the individual non-null
+  switches: `enableSystemVersion`, `enableSystemVersionCode`, `enableDeviceModel`,
+  `enableFreeMemory`, `enableDiskSpace`, `enableNetworkType`, `enableCpuInfo`,
+  `enableProcessMemory`, `enableJailbreakStatus`, `enableCountryCode`.
+* New nullable `FlutterTencentBuglyIOSConfig` behavior options: `excludeModuleFilter`
+  (`List<String>`), `consoleLogEnable`, `cppNewOptEnable`, `crashAbortTimeout` (seconds, `0`
+  disables auto-abort), `crashServerUrl`, `customizedBundleIdentifier`.
+
+### Android
+
+* New `FlutterTencentBuglyAndroidConfig` options, all applied before `initCrashReport`:
+  * `enablePersonalInfoCollect` — toggles collection of device model, OS version and other
+    personal info (`CrashReport.setPersonalInfoCollectEnable`); disabled fields are filled with
+    "unknow". Requires Bugly 4.1.9.7+.
+  * `enableAnrProcessInfoCollect` — toggles app process-state collection used for ANR detection
+    (`CrashReport.setAnrProcessInfoCollectEnable`). Requires Bugly 4.1.9.7+.
+  * `enableAllThreadStackOnCrash` / `enableAllThreadStackOnAnr` — control all-thread stack
+    capture on crash and ANR (`CrashReport.setAllThreadStackEnable`).
+  * `logCacheSize` — sets the BuglyLog in-memory cache size in bytes (0–30K, null keeps the
+    SDK default of 10K) via `BuglyLog.setCache`.
+* New `FlutterTencentBugly.testJavaCrash()` — triggers a native Java crash
+  (`CrashReport.testJavaCrash`) to verify the crash-reporting pipeline. Android only; no-op on
+  other platforms. Debug use only, the app terminates immediately.
+
+### Changed
+
+* Internal simplification with no public API changes: the Dart method-channel implementation now
+  routes every call through a shared `_invoke` entry point that centralizes the
+  unsupported-platform guard; the iOS `initialize` uses small `ifBool` / `ifNonBlankString` /
+  `ifNumber` dictionary helpers instead of repetitive `if let` blocks. Dead code removed
+  (`isNotBlank`, `optionalBool`, `isBlankOrNil`).
+
+### Fixed
+
+* `StringExtension.isBlank` misclassified whitespace-only strings (e.g. `'   '`, tabs, newlines)
+  as non-blank due to a word-boundary regex, letting blank arguments bypass the channel layer's
+  blank-dropping. It now uses `trim().isEmpty`, which also removes the per-call `RegExp` and
+  intermediate-string allocations.
+
 ## 1.0.1
 
 * Documentation and packaging updates only; no functional changes.

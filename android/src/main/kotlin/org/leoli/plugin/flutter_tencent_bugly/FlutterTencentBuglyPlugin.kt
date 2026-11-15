@@ -40,6 +40,7 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
             "putUserData" -> putUserData(call, result)
             "postException" -> postException(call, result)
             "log" -> log(call, result)
+            "testJavaCrash" -> testJavaCrash(result)
             else -> result.notImplemented()
         }
     }
@@ -77,6 +78,27 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
         withArg<Boolean>(call, "enableRecordAnrMainStack") {
             strategy.isEnableRecordAnrMainStack = it
         }
+        withArg<Boolean>(
+            call,
+            "enablePersonalInfoCollect"
+        ) { CrashReport.setPersonalInfoCollectEnable(it) }
+        withArg<Boolean>(
+            call,
+            "enableAnrProcessInfoCollect"
+        ) { CrashReport.setAnrProcessInfoCollectEnable(it) }
+
+        // 全线程堆栈抓取接口本身可能引起 crash，两个开关需同时存在时才设置
+        val allThreadStackOnCrash = call.argument<Boolean>("enableAllThreadStackOnCrash")
+        val allThreadStackOnAnr = call.argument<Boolean>("enableAllThreadStackOnAnr")
+        if (allThreadStackOnCrash != null && allThreadStackOnAnr != null) {
+            CrashReport.setAllThreadStackEnable(
+                applicationContext,
+                allThreadStackOnCrash,
+                allThreadStackOnAnr
+            )
+        }
+        withArg<Number>(call, "logCacheSize") { BuglyLog.setCache(it.toInt()) }
+
         val isDebugMode = call.argument<Boolean>("isDebugMode") == true
 
         // 初始化
@@ -205,6 +227,16 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
                 LOG_LEVEL_VERBOSE -> BuglyLog.v(tag, message)
             }
         }
+        result.success(true)
+    }
+
+    /**
+     * 主动触发一次 Java 崩溃，用于验证 Bugly 崩溃上报链路
+     *
+     * 注意：调用后进程会立即崩溃，仅用于开发测试阶段，不要在生产代码中调用。
+     */
+    private fun testJavaCrash(result: Result) {
+        CrashReport.testJavaCrash()
         result.success(true)
     }
 

@@ -63,6 +63,9 @@ class FlutterTencentBugly {
   static Future<void> log({required String tag, required String message, LogLevel level = .INFO}) =>
       FlutterTencentBuglyPlatform.instance.log(tag: tag, message: message, level: level);
 
+  /// {@macro plugin.flutter_tencent_bugly.testJavaCrash}
+  static Future<void> testJavaCrash() => FlutterTencentBuglyPlatform.instance.testJavaCrash();
+
   /// {@macro plugin.flutter_tencent_bugly.runGuarded}
   static void runGuarded<T>(
     ValueGetter<T> body, {

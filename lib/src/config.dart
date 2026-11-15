@@ -29,6 +29,11 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     this.enableCatchAnrTrace = false,
     this.enableRecordAnrMainStack = true,
     this.isLogUpload = true,
+    this.enablePersonalInfoCollect = true,
+    this.enableAnrProcessInfoCollect = true,
+    this.enableAllThreadStackOnCrash = true,
+    this.enableAllThreadStackOnAnr = true,
+    this.logCacheSize,
   });
 
   /// 包名
@@ -49,6 +54,26 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
   /// 设置是否上传自定义日志到bugly，默认开启
   final bool isLogUpload;
 
+  /// 是否采集手机型号、系统版本等个人信息，默认开启。
+  /// 关闭后相关字段将以 unknow 填充
+  final bool enablePersonalInfoCollect;
+
+  /// ANR 判断时是否获取当前 App 的进程状态信息，默认开启。
+  /// 关闭后 ANR 判断会受到一定影响
+  final bool enableAnrProcessInfoCollect;
+
+  /// 发生 Crash 时是否获取全部线程堆栈，默认开启。
+  /// 抓取全部堆栈的系统接口可能引起 crash，建议只对少量用户关闭/灰度
+  final bool enableAllThreadStackOnCrash;
+
+  /// 发生 ANR 时是否获取全部线程堆栈，默认开启。
+  /// 抓取全部堆栈的系统接口可能引起 crash，建议只对少量用户关闭/灰度
+  final bool enableAllThreadStackOnAnr;
+
+  /// BuglyLog 日志落盘前的内存缓存大小，单位字节，取值范围 0-30K。
+  /// 为 null 时不调用原生接口，使用 SDK 默认值（10K）
+  final int? logCacheSize;
+
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     ...super.toJson(),
@@ -58,6 +83,11 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     'enableCatchAnrTrace': enableCatchAnrTrace,
     'enableRecordAnrMainStack': enableRecordAnrMainStack,
     'isLogUpload': isLogUpload,
+    'enablePersonalInfoCollect': enablePersonalInfoCollect,
+    'enableAnrProcessInfoCollect': enableAnrProcessInfoCollect,
+    'enableAllThreadStackOnCrash': enableAllThreadStackOnCrash,
+    'enableAllThreadStackOnAnr': enableAllThreadStackOnAnr,
+    'logCacheSize': ?logCacheSize,
   };
 }
 
@@ -71,6 +101,23 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     this.unexpectedTerminatingDetectionEnable = true,
     this.viewControllerTrackingEnable = true,
     this.reportLogLevel = 0,
+    this.enableAllPersonalInfoCollection,
+    this.enableSystemVersion,
+    this.enableSystemVersionCode,
+    this.enableDeviceModel,
+    this.enableFreeMemory,
+    this.enableDiskSpace,
+    this.enableNetworkType,
+    this.enableCpuInfo,
+    this.enableProcessMemory,
+    this.enableJailbreakStatus,
+    this.enableCountryCode,
+    this.excludeModuleFilter,
+    this.consoleLogEnable,
+    this.cppNewOptEnable,
+    this.crashAbortTimeout,
+    this.crashServerUrl,
+    this.customizedBundleIdentifier,
   });
 
   /// 卡顿监控开关，默认开启
@@ -101,6 +148,63 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
   /// };
   final int reportLogLevel;
 
+  /// 个人信息采集总开关，映射 `-[BuglyConfig setEnableAllPersonalInfoCollection:]`。
+  ///
+  /// 为 null 时不调用原生接口，保留 SDK 默认值（全部采集）；
+  /// 原生侧先应用总开关，再应用下方各单项开关，因此单项的非空值会覆盖总开关。
+  /// 所有采集开关仅在 SDK 初始化前调用生效。
+  final bool? enableAllPersonalInfoCollection;
+
+  /// 是否采集操作系统版本，默认采集。null 表示保留 SDK 默认值
+  final bool? enableSystemVersion;
+
+  /// 是否采集操作系统内部版本号（Build），默认采集。null 表示保留 SDK 默认值
+  final bool? enableSystemVersionCode;
+
+  /// 是否采集设备型号，默认采集。null 表示保留 SDK 默认值
+  final bool? enableDeviceModel;
+
+  /// 是否采集剩余内存/总内存，默认采集。null 表示保留 SDK 默认值
+  final bool? enableFreeMemory;
+
+  /// 是否采集剩余磁盘空间，默认采集。null 表示保留 SDK 默认值
+  final bool? enableDiskSpace;
+
+  /// 是否采集网络/WiFi 状态，默认采集。null 表示保留 SDK 默认值
+  final bool? enableNetworkType;
+
+  /// 是否采集 CPU 属性，默认采集。null 表示保留 SDK 默认值
+  final bool? enableCpuInfo;
+
+  /// 是否采集运行时进程内存状态（占用内存、虚拟内存），默认采集。null 表示保留 SDK 默认值
+  final bool? enableProcessMemory;
+
+  /// 是否采集越狱状态，默认采集。null 表示保留 SDK 默认值
+  final bool? enableJailbreakStatus;
+
+  /// 是否采集地区编码，默认采集。null 表示保留 SDK 默认值
+  final bool? enableCountryCode;
+
+  /// 崩溃数据过滤器：崩溃堆栈的模块名包含其中任一关键字时不上报。
+  /// 为 null 时不过滤
+  final List<String>? excludeModuleFilter;
+
+  /// 控制台日志上报开关，SDK 默认开启。null 表示保留 SDK 默认值
+  final bool? consoleLogEnable;
+
+  /// C++ 异常新捕获方式开关，SDK 默认开启。null 表示保留 SDK 默认值
+  final bool? cppNewOptEnable;
+
+  /// 崩溃退出超时时间，单位秒，SDK 默认 5 秒；设为 0 表示不自动 abort 进程。
+  /// 为 null 时保留 SDK 默认值
+  final int? crashAbortTimeout;
+
+  /// 自定义联网、崩溃上报域名。为 null 时使用 SDK 默认域名
+  final String? crashServerUrl;
+
+  /// 自定义 Bundle Identifier，用于后台按异常类型聚合展示。为 null 时使用 Info.plist 中的值
+  final String? customizedBundleIdentifier;
+
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     ...super.toJson(),
@@ -110,6 +214,23 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     'unexpectedTerminatingDetectionEnable': unexpectedTerminatingDetectionEnable,
     'viewControllerTrackingEnable': viewControllerTrackingEnable,
     'reportLogLevel': reportLogLevel,
+    'enableAllPersonalInfoCollection': ?enableAllPersonalInfoCollection,
+    'enableSystemVersion': ?enableSystemVersion,
+    'enableSystemVersionCode': ?enableSystemVersionCode,
+    'enableDeviceModel': ?enableDeviceModel,
+    'enableFreeMemory': ?enableFreeMemory,
+    'enableDiskSpace': ?enableDiskSpace,
+    'enableNetworkType': ?enableNetworkType,
+    'enableCpuInfo': ?enableCpuInfo,
+    'enableProcessMemory': ?enableProcessMemory,
+    'enableJailbreakStatus': ?enableJailbreakStatus,
+    'enableCountryCode': ?enableCountryCode,
+    'excludeModuleFilter': ?excludeModuleFilter,
+    'consoleLogEnable': ?consoleLogEnable,
+    'cppNewOptEnable': ?cppNewOptEnable,
+    'crashAbortTimeout': ?crashAbortTimeout,
+    'crashServerUrl': ?crashServerUrl.value,
+    'customizedBundleIdentifier': ?customizedBundleIdentifier.value,
   };
 }
 

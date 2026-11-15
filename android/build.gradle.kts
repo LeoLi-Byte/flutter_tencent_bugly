@@ -79,5 +79,5 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.mockito:mockito-core:5.0.0")
 
-    implementation("com.tencent.bugly:crashreport:4.1.9.3")
+    implementation("com.tencent.bugly:crashreport:4.1.9.7")
 }

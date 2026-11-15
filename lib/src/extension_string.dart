@@ -6,18 +6,9 @@
 library;
 
 extension StringExtension on String? {
-  /// 是否为空
-  bool get isBlank {
-    if (this == null) return true;
+  /// 是否为空白字符串：null、空串或仅含空白字符均视为空白
+  bool get isBlank => this?.trim().isEmpty ?? true;
 
-    /// 去除所有空格
-    final String replace = this!.replaceAll(RegExp(r'\s+\b|\b\s'), '');
-    return replace.isEmpty;
-  }
-
-  /// isNotBlank
-  bool get isNotBlank => !isBlank;
-
-  /// 空处理信息
+  /// 空处理信息：空白时返回 null，否则返回原值
   String? get value => isBlank ? null : this;
 }

@@ -24,4 +24,15 @@ internal class FlutterTencentBuglyPluginTest {
 
         Mockito.verify(mockResult).success("Android " + android.os.Build.VERSION.RELEASE)
     }
+
+    @Test
+    fun onMethodCall_unknownMethod_returnsNotImplemented() {
+        val plugin = FlutterTencentBuglyPlugin()
+
+        val call = MethodCall("unknown", null)
+        val mockResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
+        plugin.onMethodCall(call, mockResult)
+
+        Mockito.verify(mockResult).notImplemented()
+    }
 }

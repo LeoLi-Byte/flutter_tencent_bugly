@@ -132,6 +132,16 @@ abstract class FlutterTencentBuglyPlatform extends PlatformInterface {
     throw UnimplementedError('log() has not been implemented.');
   }
 
+  /// {@template plugin.flutter_tencent_bugly.testJavaCrash}
+  /// 主动触发一次原生 Java 崩溃，用于验证 Bugly 崩溃上报链路是否正常。
+  ///
+  /// 仅支持 Android，其他平台为空实现。调用后 App 会立即崩溃退出，
+  /// 请仅在开发测试阶段使用，不要在生产代码中调用。
+  /// {@endtemplate}
+  Future<void> testJavaCrash() {
+    throw UnimplementedError('testJavaCrash() has not been implemented.');
+  }
+
   /// {@template plugin.flutter_tencent_bugly.runGuarded}
   /// 异常上报。该方法等同于 [runZonedGuarded]。
   ///

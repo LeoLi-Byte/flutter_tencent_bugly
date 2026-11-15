@@ -50,18 +50,42 @@ public class FlutterTencentBuglyPlugin: NSObject, FlutterPlugin {
         }
 
         let config = BuglyConfig(appId: appId, appKey: "")
-        
+
         config.debugMode = arguments.bool("isDebugMode")
         config.development = arguments.bool("isDevelopmentDevice")
-        if let channel = arguments.nonBlankString("channel") { config.channel = channel }
-        if let version = arguments.nonBlankString("version") { config.version = version }
-        if let deviceId = arguments.nonBlankString("deviceId") { config.deviceIdentifier = deviceId }
+        arguments.ifNonBlankString("channel") { config.channel = $0 }
+        arguments.ifNonBlankString("version") { config.version = $0 }
+        arguments.ifNonBlankString("deviceId") { config.deviceIdentifier = $0 }
         config.blockMonitorEnable = arguments.bool("blockMonitorEnable")
-        if let blockMonitorTimeout = arguments["blockMonitorTimeout"] as? NSNumber { config.blockMonitorTimeout = blockMonitorTimeout.doubleValue }
-        if let symbolicateInProcessEnable = arguments.optionalBool("symbolicateInProcessEnable") { config.symbolicateInProcessEnable = symbolicateInProcessEnable }
+        arguments.ifNumber("blockMonitorTimeout") { config.blockMonitorTimeout = $0.doubleValue }
+        arguments.ifBool("symbolicateInProcessEnable") { config.symbolicateInProcessEnable = $0 }
         config.unexpectedTerminatingDetectionEnable = arguments.bool("unexpectedTerminatingDetectionEnable")
-        if let viewControllerTrackingEnable = arguments.optionalBool("viewControllerTrackingEnable") { config.viewControllerTrackingEnable = viewControllerTrackingEnable }
-        if let reportLogLevel = arguments["reportLogLevel"] as? NSNumber { config.reportLogLevel = BuglyLogLevel(rawValue: reportLogLevel.uintValue) ?? .silent }
+        arguments.ifBool("viewControllerTrackingEnable") { config.viewControllerTrackingEnable = $0 }
+        arguments.ifNumber("reportLogLevel") { config.reportLogLevel = BuglyLogLevel(rawValue: $0.uintValue) ?? .silent }
+
+        // 个人信息采集开关（仅在 start 前生效）：总开关先应用，各单项后应用，单项的非空值覆盖总开关。
+        // 参数缺省时不调用原生接口，保留 SDK 默认值（全部采集）。
+        arguments.ifBool("enableAllPersonalInfoCollection") { config.setEnableAllPersonalInfoCollection($0) }
+        arguments.ifBool("enableSystemVersion") { config.setEnableSystemVersion($0) }
+        arguments.ifBool("enableSystemVersionCode") { config.setEnableSystemVersionCode($0) }
+        arguments.ifBool("enableDeviceModel") { config.setEnableDeviceModel($0) }
+        arguments.ifBool("enableFreeMemory") { config.setEnableFreeMemory($0) }
+        arguments.ifBool("enableDiskSpace") { config.setEnableDiskSpace($0) }
+        arguments.ifBool("enableNetworkType") { config.setEnableNetworkType($0) }
+        arguments.ifBool("enableCpuInfo") { config.setEnableCpuInfo($0) }
+        arguments.ifBool("enableProcessMemory") { config.setEnableProcessMemory($0) }
+        arguments.ifBool("enableJailbreakStatus") { config.setEnableJailbreakStatus($0) }
+        arguments.ifBool("enableCountryCode") { config.setEnableCountryCode($0) }
+
+        // 其他行为配置，参数缺省时保留 SDK 默认值
+        if let excludeModuleFilter = arguments["excludeModuleFilter"] as? [String] {
+            config.excludeModuleFilter = excludeModuleFilter
+        }
+        arguments.ifBool("consoleLogEnable") { config.consolelogEnable = $0 }
+        arguments.ifBool("cppNewOptEnable") { config.cppNewOptEnable = $0 }
+        arguments.ifNumber("crashAbortTimeout") { config.crashAbortTimeout = $0.uintValue }
+        arguments.ifNonBlankString("crashServerUrl") { config.crashServerUrl = $0 }
+        arguments.ifNonBlankString("customizedBundleIdentifier") { config.customizedBundleIdentifier = $0 }
 
         Bugly.start(with: config)
         if config.debugMode {
@@ -72,7 +96,7 @@ public class FlutterTencentBuglyPlugin: NSObject, FlutterPlugin {
 
     /// 设置用户ID
     private func setUserId(_ arguments: [String: Any], result: FlutterResult) {
-        if let value = arguments.nonBlankString("value") { Bugly.updateUserIdentifier(value) }
+        arguments.ifNonBlankString("value") { Bugly.updateUserIdentifier($0) }
         result(true)
     }
 
@@ -84,19 +108,21 @@ public class FlutterTencentBuglyPlugin: NSObject, FlutterPlugin {
 
     /// 设置设备ID
     private func setDeviceID(_ arguments: [String: Any], result: FlutterResult) {
-        if let value = arguments.nonBlankString("value") { Bugly.updateDeviceIdentifier(value) }
+        arguments.ifNonBlankString("value") { Bugly.updateDeviceIdentifier($0) }
         result(true)
     }
 
     /// 设置版本号
     private func setVersion(_ arguments: [String: Any], result: FlutterResult) {
-        if let value = arguments.nonBlankString("value") { Bugly.updateAppVersion(value) }
+        arguments.ifNonBlankString("value") { Bugly.updateAppVersion($0) }
         result(true)
     }
 
     /// 设置自定义的 Key-Value 数据，发生 Crash 时随之上报
     private func putUserData(_ arguments: [String: Any], result: FlutterResult) {
-        if let key = arguments.nonBlankString("key"), let value = arguments.nonBlankString("value") { Bugly.setUserValue(value, forKey: key) }
+        if let key = arguments.nonBlankString("key"), let value = arguments.nonBlankString("value") {
+            Bugly.setUserValue(value, forKey: key)
+        }
         result(true)
     }
 
@@ -142,20 +168,24 @@ private extension [String: Any] {
         (self[key] as? Bool) ?? false
     }
 
-    /// 读取布尔参数，缺失时返回 nil
-    func optionalBool(_ key: String) -> Bool? {
-        self[key] as? Bool
+    /// key 存在且为 Bool 时执行 [apply]，缺失时跳过（保留 SDK 默认值）
+    func ifBool(_ key: String, _ apply: (Bool) -> Void) {
+        if let value = self[key] as? Bool { apply(value) }
+    }
+
+    /// key 存在且为非空白字符串时执行 [apply]
+    func ifNonBlankString(_ key: String, _ apply: (String) -> Void) {
+        if let value = nonBlankString(key) { apply(value) }
+    }
+
+    /// key 存在且为 NSNumber 时执行 [apply]
+    func ifNumber(_ key: String, _ apply: (NSNumber) -> Void) {
+        if let value = self[key] as? NSNumber { apply(value) }
     }
 }
 
 private extension String {
     var isBlank: Bool {
         trimmingCharacters(in: .whitespaces).isEmpty
-    }
-}
-
-private extension String? {
-    var isBlankOrNil: Bool {
-        self?.isBlank ?? true
     }
 }

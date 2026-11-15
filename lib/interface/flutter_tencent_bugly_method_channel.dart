@@ -50,50 +50,47 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
 
   @override
   Future<void> setUserId(String value) async {
-    if (!_isSupportPlatform || value.isBlank) return;
-    await methodChannel.invokeMethod('setUserId', <String, dynamic>{'value': value});
+    if (value.isBlank) return;
+    await _invoke('setUserId', <String, dynamic>{'value': value});
   }
 
   @override
-  Future<void> setUserTag(int value) async {
-    if (!_isSupportPlatform) return;
-    await methodChannel.invokeMethod('setUserTag', <String, dynamic>{'value': value});
-  }
+  Future<void> setUserTag(int value) => _invoke('setUserTag', <String, dynamic>{'value': value});
 
   @override
   Future<void> setDeviceID(String value) async {
-    if (!_isSupportPlatform || value.isBlank) return;
-    await methodChannel.invokeMethod('setDeviceID', <String, dynamic>{'value': value});
+    if (value.isBlank) return;
+    await _invoke('setDeviceID', <String, dynamic>{'value': value});
   }
 
   @override
   Future<void> setDeviceModel(String value) async {
     if (!_isAndroid || value.isBlank) return;
-    await methodChannel.invokeMethod('setDeviceModel', <String, dynamic>{'value': value});
+    await _invoke('setDeviceModel', <String, dynamic>{'value': value});
   }
 
   @override
   Future<void> setChannel(String value) async {
     if (!_isAndroid || value.isBlank) return;
-    await methodChannel.invokeMethod('setChannel', <String, dynamic>{'value': value});
+    await _invoke('setChannel', <String, dynamic>{'value': value});
   }
 
   @override
   Future<void> setVersion(String value) async {
-    if (!_isSupportPlatform || value.isBlank) return;
-    await methodChannel.invokeMethod('setVersion', <String, dynamic>{'value': value});
+    if (value.isBlank) return;
+    await _invoke('setVersion', <String, dynamic>{'value': value});
   }
 
   @override
   Future<void> setPackageName(String value) async {
     if (!_isAndroid || value.isBlank) return;
-    await methodChannel.invokeMethod('setPackageName', <String, dynamic>{'value': value});
+    await _invoke('setPackageName', <String, dynamic>{'value': value});
   }
 
   @override
   Future<void> putUserData({required String key, required String value}) async {
-    if (!_isSupportPlatform || key.isBlank || value.isBlank) return;
-    await methodChannel.invokeMethod('putUserData', <String, dynamic>{'key': key, 'value': value});
+    if (key.isBlank || value.isBlank) return;
+    await _invoke('putUserData', <String, dynamic>{'key': key, 'value': value});
   }
 
   @override
@@ -102,22 +99,27 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
     required dynamic detail,
     dynamic type,
     Map<String, dynamic>? extra,
-  }) async {
-    if (!_isSupportPlatform) return;
-
-    final Map<String, dynamic> value = <String, dynamic>{
-      'message': message.toString(),
-      'detail': detail.toString(),
-      'type': ?type?.toString().value,
-      'data': ?extra,
-    };
-    await methodChannel.invokeMethod('postException', value);
-  }
+  }) => _invoke('postException', <String, dynamic>{
+    'message': message.toString(),
+    'detail': detail.toString(),
+    'type': ?type?.toString().value,
+    'data': ?extra,
+  });
 
   @override
-  Future<void> log({required String tag, required String message, LogLevel level = .INFO}) async {
+  Future<void> log({required String tag, required String message, LogLevel level = .INFO}) =>
+      _invoke('log', <String, dynamic>{'level': level.key, 'tag': tag, 'message': message});
+
+  @override
+  Future<void> testJavaCrash() async {
+    if (!_isAndroid) return;
+    await _invoke('testJavaCrash');
+  }
+
+  /// 统一的通道调用入口：不支持的平台直接跳过，不再向原生侧发消息。
+  Future<void> _invoke(String method, [Map<String, dynamic>? arguments]) async {
     if (!_isSupportPlatform) return;
-    await methodChannel.invokeMethod('log', <String, dynamic>{'level': level.key, 'tag': tag, 'message': message});
+    await methodChannel.invokeMethod<void>(method, arguments);
   }
 
   @override
