@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "flutter_tencent_bugly",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ]
+  }
+}

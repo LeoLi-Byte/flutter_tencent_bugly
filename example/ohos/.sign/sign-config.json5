@@ -1,0 +1,17 @@
+{
+  "signingConfigs": [
+    {
+      "name": "default",
+      "type": "HarmonyOS",
+      "material": {
+        "certpath": "/Users/liwenhui/.ohos/config/default_ohos_9a_bf2TSvl_5cg03HoKLBBxB6G5zyBj4apzRY_3efCs=.cer",
+        "keyAlias": "debugKey",
+        "keyPassword": "0000001A94199A3D41B21D9E9BDFD0B6C08AC3A54F870E312719F8B211596D72E9D8D214B4C18338EF22",
+        "profile": "/Users/liwenhui/.ohos/config/default_ohos_9a_bf2TSvl_5cg03HoKLBBxB6G5zyBj4apzRY_3efCs=.p7b",
+        "signAlg": "SHA256withECDSA",
+        "storeFile": "/Users/liwenhui/.ohos/config/default_ohos_9a_bf2TSvl_5cg03HoKLBBxB6G5zyBj4apzRY_3efCs=.p12",
+        "storePassword": "0000001A053962721C669AAD74E3457D977E7E7F07EA9A1AD5252EA4802B175CC89486640BEB169D8053"
+      }
+    }
+  ]
+}

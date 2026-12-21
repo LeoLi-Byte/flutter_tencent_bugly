@@ -15,18 +15,22 @@ void main() {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      /// 初始化 Bugly，传入哪个平台的配置就初始化哪个平台
-      final bool success = await FlutterTencentBugly.init(
-        config: const FlutterTencentBuglyConfig(
-          channel: 'demo',
-          version: '1.0.0',
-          isDebugMode: true,
-          isDevelopmentDevice: true,
-        ),
-        android: const FlutterTencentBuglyAndroidConfig(appId: _androidAppId, reportDelay: 10),
-        ios: const FlutterTencentBuglyIOSConfig(appId: _iosAppId, reportLogLevel: 2),
-      );
-      debugPrint('Bugly 初始化${success ? '成功' : '失败'}');
+      /// 初始化 Bugly，传入哪个平台的配置就初始化哪个平台。
+      try {
+        final bool success = await FlutterTencentBugly.init(
+          config: const FlutterTencentBuglyConfig(
+            channel: 'demo',
+            version: '1.0.0',
+            isDebugMode: true,
+            isDevelopmentDevice: true,
+          ),
+          android: const FlutterTencentBuglyAndroidConfig(appId: _androidAppId, reportDelay: 10),
+          ios: const FlutterTencentBuglyIOSConfig(appId: _iosAppId, reportLogLevel: 2),
+        );
+        debugPrint('Bugly 初始化${success ? '成功' : '失败'}');
+      } catch (error) {
+        debugPrint('Bugly 初始化异常：$error');
+      }
 
       runApp(const BuglyExampleApp());
     },
@@ -84,9 +88,15 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
     if (!mounted) return;
     setState(() => _platformVersion = version);
 
-    final PackageInfo info = await PackageInfo.fromPlatform();
+    String appVersion;
+    try {
+      final PackageInfo info = await PackageInfo.fromPlatform();
+      appVersion = info.version;
+    } catch (_) {
+      appVersion = '获取失败';
+    }
     if (!mounted) return;
-    setState(() => _appVersion = info.version);
+    setState(() => _appVersion = appVersion);
   }
 
   void _addLog(String message) {

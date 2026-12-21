@@ -1,5 +1,11 @@
 ## Unreleased
 
+### OHOS
+
+* Added the standard OpenHarmony (`ohos`) plugin scaffold and example host. Only
+  `getPlatformVersion` is currently handled; Bugly initialization and the remaining API methods
+  have not been ported yet.
+
 ### iOS
 
 * New `FlutterTencentBuglyIOSConfig` personal-info collection switches (all nullable, applied
@@ -38,6 +44,11 @@
 
 ### Fixed
 
+* `init` now returns `false` on unsupported platforms before asserting that an Android/iOS config
+  was supplied. Previously, running on OHOS (or any other unsupported platform) in debug mode
+  threw a missing-config assertion and prevented callers from continuing startup.
+* The example app now always calls `runApp` even when Bugly initialization throws, and handles
+  `package_info_plus` failures on platforms without a native implementation.
 * `StringExtension.isBlank` misclassified whitespace-only strings (e.g. `'   '`, tabs, newlines)
   as non-blank due to a word-boundary regex, letting blank arguments bypass the channel layer's
   blank-dropping. It now uses `trim().isEmpty`, which also removes the per-call `RegExp` and

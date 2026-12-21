@@ -31,3 +31,5 @@ flutter:
         pluginClass: FlutterTencentBuglyPlugin
       ios:
         pluginClass: FlutterTencentBuglyPlugin
+      ohos:
+        pluginClass: FlutterTencentBuglyPlugin

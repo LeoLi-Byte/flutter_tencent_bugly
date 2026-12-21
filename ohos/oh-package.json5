@@ -1,0 +1,9 @@
+{
+  "name": "flutter_tencent_bugly",
+  "version": "1.0.1",
+  "description": "A lightweight Flutter monitoring plugin for Tencent Bugly.",
+  "main": "index.ets",
+  "author": "",
+  "license": "Apache-2.0",
+  "dependencies": {}
+}

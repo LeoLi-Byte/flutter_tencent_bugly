@@ -26,6 +26,10 @@ dependencies:
     # the parent directory to use the current plugin's version.
     path: ../
   package_info_plus: ^10.2.2
+#  package_info_plus:
+#    git:
+#      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+#      path: packages/package_info_plus/package_info_plus
 
 dev_dependencies:
   # The "flutter_lints" package below contains a set of recommended lints to
