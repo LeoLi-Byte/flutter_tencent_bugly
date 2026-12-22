@@ -15,7 +15,7 @@ let package = Package(
     targets: [
         .target(
             name: "flutter_tencent_bugly",
-            dependencies: ["Bugly", "BuglyLogBridge"],
+            dependencies: ["Bugly"],
             resources: [
                 .process("PrivacyInfo.xcprivacy")
             ],
@@ -26,12 +26,6 @@ let package = Package(
                 .linkedLibrary("z"),
                 .unsafeFlags(["-ObjC"])
             ]
-        ),
-        .target(
-            name: "BuglyLogBridge",
-            dependencies: ["Bugly"],
-            path: "Sources/BuglyLogBridge",
-            publicHeadersPath: "."
         ),
         .binaryTarget(
             name: "Bugly",

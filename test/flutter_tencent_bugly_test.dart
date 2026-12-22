@@ -1,68 +1,29 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_tencent_bugly/flutter_tencent_bugly.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class MockFlutterTencentBuglyPlatform with MockPlatformInterfaceMixin implements FlutterTencentBuglyPlatform {
+class MockFlutterTencentBuglyPlatform extends FlutterTencentBuglyPlatform with MockPlatformInterfaceMixin {
   @override
   Future<String?> getPlatformVersion() => Future<String>.value('42');
 
   @override
-  Future<bool> init({
-    FlutterTencentBuglyConfig? config,
-    FlutterTencentBuglyAndroidConfig? android,
-    FlutterTencentBuglyIOSConfig? ios,
-  }) => Future<bool>.value(false);
+  Future<void> postError({required Object error, StackTrace? stackTrace, Map<String, dynamic>? extra}) =>
+      Future<void>.value();
 
   @override
-  Future<void> setUserId(String value) => Future<void>.value();
+  Future<void> postCrashRelatedError({required dynamic message, required dynamic detail, dynamic type}) =>
+      Future<void>.value();
 
   @override
-  Future<void> setUserTag(int value) => Future<void>.value();
-
-  @override
-  Future<void> setDeviceID(String value) => Future<void>.value();
-
-  @override
-  Future<void> setDeviceModel(String value) => Future<void>.value();
-
-  @override
-  Future<void> setChannel(String value) => Future<void>.value();
-
-  @override
-  Future<void> setVersion(String value) => Future<void>.value();
-
-  @override
-  Future<void> setPackageName(String value) => Future<void>.value();
-
-  @override
-  Future<void> putUserData({required String key, required String value}) => Future<void>.value();
-
-  @override
-  Future<void> postException({
-    required dynamic message,
-    required dynamic detail,
-    dynamic type,
-    Map<String, dynamic>? extra,
-  }) => Future<void>.value();
-
-  @override
-  Future<void> log({required String tag, required String message, LogLevel level = .INFO}) => Future<void>.value();
-
-  @override
-  Future<void> testJavaCrash() => Future<void>.value();
-
-  @override
-  void runGuarded<T>(
-    ValueGetter<T> body, {
-    FlutterExceptionHandler? onException,
-    String? filterPattern,
-    bool reportInDebugMode = false,
-  }) {}
+  Future<bool> postLastExitReason({String? abilityName}) => Future<bool>.value(true);
 }
 
 void main() {
   final FlutterTencentBuglyPlatform initialPlatform = FlutterTencentBuglyPlatform.instance;
+
+  tearDownAll(() {
+    FlutterTencentBuglyPlatform.instance = initialPlatform;
+  });
 
   test('$MethodChannelFlutterTencentBugly is the default instance', () {
     expect(initialPlatform, isInstanceOf<MethodChannelFlutterTencentBugly>());
@@ -70,9 +31,16 @@ void main() {
 
   test('getPlatformVersion', () async {
     final FlutterTencentBugly flutterTencentBuglyPlugin = FlutterTencentBugly();
-    final MockFlutterTencentBuglyPlatform fakePlatform = MockFlutterTencentBuglyPlatform();
-    FlutterTencentBuglyPlatform.instance = fakePlatform;
+    FlutterTencentBuglyPlatform.instance = MockFlutterTencentBuglyPlatform();
 
     expect(await flutterTencentBuglyPlugin.getPlatformVersion(), '42');
+  });
+
+  test('error APIs and postLastExitReason are exposed on the facade', () async {
+    FlutterTencentBuglyPlatform.instance = MockFlutterTencentBuglyPlatform();
+
+    await FlutterTencentBugly.postError(error: StateError('boom'), stackTrace: StackTrace.current);
+    await FlutterTencentBugly.postCrashRelatedError(message: 'm', detail: 'd', type: 'T');
+    expect(await FlutterTencentBugly.postLastExitReason(abilityName: 'EntryAbility'), isTrue);
   });
 }

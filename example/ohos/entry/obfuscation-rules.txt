@@ -1,0 +1,8 @@
+# 避免 Bugly HAR 被二次混淆，导致 Napi 符号或字符串变量不可见。
+# 直接依赖布局（官方文档路径）。
+-keep
+../oh_modules/bugly/**
+
+# Flutter 插件传递依赖的 ohpm 中央目录布局。
+-keep
+../oh_modules/.ohpm/bugly@*/oh_modules/bugly/**

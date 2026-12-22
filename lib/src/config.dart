@@ -8,6 +8,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import 'extension_string.dart';
+import 'ohos_types.dart';
 
 abstract class FlutterTencentBuglyBaseConfig {
   const FlutterTencentBuglyBaseConfig({required this.appId});
@@ -28,12 +29,10 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     this.reportDelay = 0,
     this.enableCatchAnrTrace = false,
     this.enableRecordAnrMainStack = true,
-    this.isLogUpload = true,
     this.enablePersonalInfoCollect = true,
     this.enableAnrProcessInfoCollect = true,
     this.enableAllThreadStackOnCrash = true,
     this.enableAllThreadStackOnAnr = true,
-    this.logCacheSize,
   });
 
   /// 包名
@@ -51,9 +50,6 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
   /// 设置是否获取ANR过程中的主线程堆栈，默认开启
   final bool enableRecordAnrMainStack;
 
-  /// 设置是否上传自定义日志到bugly，默认开启
-  final bool isLogUpload;
-
   /// 是否采集手机型号、系统版本等个人信息，默认开启。
   /// 关闭后相关字段将以 unknow 填充
   final bool enablePersonalInfoCollect;
@@ -70,10 +66,6 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
   /// 抓取全部堆栈的系统接口可能引起 crash，建议只对少量用户关闭/灰度
   final bool enableAllThreadStackOnAnr;
 
-  /// BuglyLog 日志落盘前的内存缓存大小，单位字节，取值范围 0-30K。
-  /// 为 null 时不调用原生接口，使用 SDK 默认值（10K）
-  final int? logCacheSize;
-
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     ...super.toJson(),
@@ -82,12 +74,10 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     'reportDelay': reportDelay,
     'enableCatchAnrTrace': enableCatchAnrTrace,
     'enableRecordAnrMainStack': enableRecordAnrMainStack,
-    'isLogUpload': isLogUpload,
     'enablePersonalInfoCollect': enablePersonalInfoCollect,
     'enableAnrProcessInfoCollect': enableAnrProcessInfoCollect,
     'enableAllThreadStackOnCrash': enableAllThreadStackOnCrash,
     'enableAllThreadStackOnAnr': enableAllThreadStackOnAnr,
-    'logCacheSize': ?logCacheSize,
   };
 }
 
@@ -100,7 +90,6 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     this.symbolicateInProcessEnable = true,
     this.unexpectedTerminatingDetectionEnable = true,
     this.viewControllerTrackingEnable = true,
-    this.reportLogLevel = 0,
     this.enableAllPersonalInfoCollection,
     this.enableSystemVersion,
     this.enableSystemVersionCode,
@@ -113,7 +102,6 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     this.enableJailbreakStatus,
     this.enableCountryCode,
     this.excludeModuleFilter,
-    this.consoleLogEnable,
     this.cppNewOptEnable,
     this.crashAbortTimeout,
     this.crashServerUrl,
@@ -134,19 +122,6 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
 
   /// 页面信息记录开关，默认开启
   final bool viewControllerTrackingEnable;
-
-  /// 控制自定义日志上报，默认值为 BuglyLogLevelSilent，即关闭日志记录功能。
-  /// 如果设置为 BuglyLogLevelWarn，则在崩溃时会上报Warn、Error接口打印的日志
-  ///
-  /// typedef NS_ENUM(NSUInteger, BuglyLogLevel) {
-  ///     BuglyLogLevelSilent  = 0,
-  ///     BuglyLogLevelError   = 1,
-  ///     BuglyLogLevelWarn    = 2,
-  ///     BuglyLogLevelInfo    = 3,
-  ///     BuglyLogLevelDebug   = 4,
-  ///     BuglyLogLevelVerbose = 5,
-  /// };
-  final int reportLogLevel;
 
   /// 个人信息采集总开关，映射 `-[BuglyConfig setEnableAllPersonalInfoCollection:]`。
   ///
@@ -189,9 +164,6 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
   /// 为 null 时不过滤
   final List<String>? excludeModuleFilter;
 
-  /// 控制台日志上报开关，SDK 默认开启。null 表示保留 SDK 默认值
-  final bool? consoleLogEnable;
-
   /// C++ 异常新捕获方式开关，SDK 默认开启。null 表示保留 SDK 默认值
   final bool? cppNewOptEnable;
 
@@ -213,7 +185,6 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     'symbolicateInProcessEnable': symbolicateInProcessEnable,
     'unexpectedTerminatingDetectionEnable': unexpectedTerminatingDetectionEnable,
     'viewControllerTrackingEnable': viewControllerTrackingEnable,
-    'reportLogLevel': reportLogLevel,
     'enableAllPersonalInfoCollection': ?enableAllPersonalInfoCollection,
     'enableSystemVersion': ?enableSystemVersion,
     'enableSystemVersionCode': ?enableSystemVersionCode,
@@ -226,11 +197,86 @@ class FlutterTencentBuglyIOSConfig extends FlutterTencentBuglyBaseConfig {
     'enableJailbreakStatus': ?enableJailbreakStatus,
     'enableCountryCode': ?enableCountryCode,
     'excludeModuleFilter': ?excludeModuleFilter,
-    'consoleLogEnable': ?consoleLogEnable,
     'cppNewOptEnable': ?cppNewOptEnable,
     'crashAbortTimeout': ?crashAbortTimeout,
     'crashServerUrl': ?crashServerUrl.value,
     'customizedBundleIdentifier': ?customizedBundleIdentifier.value,
+  };
+}
+
+/// HarmonyOS 配置项
+///
+/// 鸿蒙端接入的是 Bugly 专业版 SDK，除 [appId] 外还必须提供 [appKey]，
+/// 且公共配置中的 `deviceId` 为必填项。
+class FlutterTencentBuglyOHOSConfig extends FlutterTencentBuglyBaseConfig {
+  const FlutterTencentBuglyOHOSConfig({
+    required super.appId,
+    required this.appKey,
+    this.initDelay = 0,
+    this.enableJsCrashProtect = false,
+    this.buildNum,
+    this.userId,
+    this.deviceModel,
+    this.privacyInfoAuthorized,
+    this.enablePerfModules,
+    this.appVersionMode,
+    this.sdkLogMode,
+  });
+
+  /// Bugly 专业版产品的 AppKey，鸿蒙端必填
+  final String appKey;
+
+  /// 初始化时设置的用户 ID；为 null 时不设置（SDK 默认空串）。
+  /// 初始化之后如需更新，使用 `FlutterTencentBugly.setUserId`。
+  final String? userId;
+
+  /// 初始化时设置的设备型号；为 null 时不设置（SDK 默认取系统机型）。
+  /// 初始化之后如需更新，使用 `FlutterTencentBugly.setDeviceModel`。
+  final String? deviceModel;
+
+  /// 延迟初始化时间，单位为毫秒
+  final int initDelay;
+
+  /// 未捕获的 Js 异常是否不退出进程，默认关闭
+  final bool enableJsCrashProtect;
+
+  /// 构建号
+  final String? buildNum;
+
+  /// 用户是否已授权隐私协议，映射原生 `BuglyBuilder.enablePrivacyInfoAuthorized`。
+  ///
+  /// 原生 SDK 默认 `false`（未授权时不采集隐私信息）；为 null 时不设置该字段，保留 SDK 默认值。
+  /// 初始化之后授权状态发生变化时，可改用运行时接口
+  /// `FlutterTencentBugly.updatePrivacyInfoAuthorized` 更新。
+  final bool? privacyInfoAuthorized;
+
+  /// 开启的性能监控模块，映射原生 `BuglyBuilder.enablePerfModules`；
+  /// 为 null 时不开启任何性能模块（SDK 默认值）。
+  ///
+  /// 仅在初始化时开启模块还不够，还需在 Bugly 管理台为对应模块配置采样率，模块才会真正采集上报。
+  final List<OhosPerfModule>? enablePerfModules;
+
+  /// App 构建类型，映射原生 `BuglyBuilder.appVersionMode`，支持按构建类型下发不同配置。
+  /// 为 null 时保留 SDK 默认值（Unknown）
+  final OhosAppVersionMode? appVersionMode;
+
+  /// Bugly SDK 自身日志开关，映射原生 `BuglyBuilder.sdkLogMode`。
+  /// 适用于线上关闭 debugMode 但仍希望打印 Bugly SDK 日志的场景；为 null 时保留 SDK 默认值（关闭）
+  final bool? sdkLogMode;
+
+  @override
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...super.toJson(),
+    'appKey': appKey,
+    'initDelay': initDelay,
+    'enableJsCrashProtect': enableJsCrashProtect,
+    'buildNum': ?buildNum.value,
+    'userId': ?userId.value,
+    'deviceModel': ?deviceModel.value,
+    'privacyInfoAuthorized': ?privacyInfoAuthorized,
+    'enablePerfModules': ?enablePerfModules?.map((OhosPerfModule module) => module.key).toList(),
+    'appVersionMode': ?appVersionMode?.key,
+    'sdkLogMode': ?sdkLogMode,
   };
 }
 

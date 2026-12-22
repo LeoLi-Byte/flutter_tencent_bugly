@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tencent_bugly/flutter_tencent_bugly.dart';
@@ -8,6 +9,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 const String _androidAppId = '8507a6053d';
 const String _iosAppId = '56585da812';
 
+/// 替换为在 Bugly 专业版平台（https://bugly.tds.qq.com）申请的鸿蒙 AppID 与 AppKey
+const String _ohosAppId = 'e69c6c8a24';
+const String _ohosAppKey = '6327fae2-9c51-4b83-96d9-dffaa5ef665c';
+
 void main() {
   /// 使用 [FlutterTencentBugly.runGuarded] 包裹整个应用，自动捕获并上报
   /// Flutter 框架异常（FlutterError.onError）与未处理的异步异常（Zone）。
@@ -15,17 +20,36 @@ void main() {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      /// 初始化 Bugly，传入哪个平台的配置就初始化哪个平台。
       try {
+        /// 鸿蒙端：SDK 自身日志适配器必须在 init 之前安装；这里仅打印到控制台。
+        if (Platform.operatingSystem == 'ohos') {
+          FlutterTencentBugly.setLogAdapter((String level, String tag, String message) {
+            debugPrint('[BuglySDK][$level] $tag: $message');
+          });
+        }
+
+        /// 初始化 Bugly，传入哪个平台的配置就初始化哪个平台。
+        /// HarmonyOS 接入 Bugly 专业版，deviceId 为必填项。
         final bool success = await FlutterTencentBugly.init(
           config: const FlutterTencentBuglyConfig(
             channel: 'demo',
             version: '1.0.0',
+            deviceId: 'demo-device-id',
             isDebugMode: true,
             isDevelopmentDevice: true,
           ),
           android: const FlutterTencentBuglyAndroidConfig(appId: _androidAppId, reportDelay: 10),
-          ios: const FlutterTencentBuglyIOSConfig(appId: _iosAppId, reportLogLevel: 2),
+          ios: const FlutterTencentBuglyIOSConfig(appId: _iosAppId),
+          ohos: const FlutterTencentBuglyOHOSConfig(
+            appId: _ohosAppId,
+            appKey: _ohosAppKey,
+
+            /// 用户同意隐私协议后置为 true，SDK 才会采集隐私信息
+            privacyInfoAuthorized: true,
+
+            /// 开启性能监控模块；还需在 Bugly 管理台配置对应采样率才会真正采集上报
+            enablePerfModules: <OhosPerfModule>[OhosPerfModule.jank, OhosPerfModule.memoryMetric],
+          ),
         );
         debugPrint('Bugly 初始化${success ? '成功' : '失败'}');
       } catch (error) {
@@ -72,6 +96,28 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
   String _appVersion = '获取中…';
   final List<String> _logs = <String>[];
 
+  /// 当前平台支持的功能才展示；HarmonyOS 优先判断，避免被识别为 Android。
+  bool get _showOhos => Platform.operatingSystem == 'ohos';
+
+  bool get _showAndroid => !_showOhos && Platform.isAndroid;
+
+  bool get _showIOS => !_showOhos && Platform.isIOS;
+
+  /// 是否展示设备型号：Android 与 HarmonyOS 支持。
+  bool get _showDeviceModel => _showAndroid || _showOhos;
+
+  /// 是否展示版本号设置：仅 Android 与 iOS 支持。
+  bool get _showVersion => _showAndroid || _showIOS;
+
+  /// 是否已注册鸿蒙原生异常回调
+  bool _ohosCrashListening = false;
+
+  /// 是否已注册鸿蒙 Freeze 回调
+  bool _ohosFreezeListening = false;
+
+  /// 演示用自定义场景名称
+  static const String _ohosSceneName = 'demo_scene';
+
   @override
   void initState() {
     super.initState();
@@ -88,15 +134,9 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
     if (!mounted) return;
     setState(() => _platformVersion = version);
 
-    String appVersion;
-    try {
-      final PackageInfo info = await PackageInfo.fromPlatform();
-      appVersion = info.version;
-    } catch (_) {
-      appVersion = '获取失败';
-    }
+    final PackageInfo info = await PackageInfo.fromPlatform();
     if (!mounted) return;
-    setState(() => _appVersion = appVersion);
+    setState(() => _appVersion = info.version);
   }
 
   void _addLog(String message) {
@@ -127,6 +167,46 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
         extra: <String, dynamic>{'page': 'demo', 'action': 'postCaughtException'},
       );
     }
+  }
+
+  /// 使用 `postError` 上报已捕获异常，保留原始 error 对象与 Dart 堆栈
+  Future<void> _postError() async {
+    try {
+      throw const FormatException('模拟的 postError 异常');
+    } catch (error, stackTrace) {
+      await FlutterTencentBugly.postError(
+        error: error,
+        stackTrace: stackTrace,
+        extra: <String, dynamic>{'page': 'demo', 'action': 'postError'},
+      );
+    }
+  }
+
+  /// 创建一个真实附件文件并设置为 Crash / Freeze 自定义附件
+  Future<void> _setCustomFilePaths() async {
+    final File file = File('${Directory.systemTemp.path}/bugly_demo_attachment.log');
+    await file.writeAsString('Bugly demo custom attachment\n', flush: true);
+    await FlutterTencentBugly.setCustomFilePaths(paths: <String>[file.path]);
+  }
+
+  /// 注册或取消鸿蒙原生异常回调，事件经反向通道送达后写入操作日志
+  void _toggleOhosCrashListener() {
+    _ohosCrashListening = !_ohosCrashListening;
+    FlutterTencentBugly.setCrashListener(
+      _ohosCrashListening
+          ? (OhosCrashEvent event) => _addLog('🔔 鸿蒙异常回调：${event.kind} / ${event.crashType} / ${event.crashName}')
+          : null,
+    );
+    _addLog(_ohosCrashListening ? '已注册鸿蒙异常回调' : '已取消鸿蒙异常回调');
+    setState(() {});
+  }
+
+  /// 注册或取消鸿蒙 Freeze 回调
+  void _toggleOhosFreezeListener() {
+    _ohosFreezeListening = !_ohosFreezeListening;
+    FlutterTencentBugly.setFreezeListener(_ohosFreezeListening ? () => _addLog('🔔 收到鸿蒙 AppFreeze 回调') : null);
+    _addLog(_ohosFreezeListening ? '已注册鸿蒙 Freeze 回调' : '已取消鸿蒙 Freeze 回调');
+    setState(() {});
   }
 
   @override
@@ -180,39 +260,25 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                       label: '设置设备ID',
                       onPressed: () => _run('设置设备ID', () => FlutterTencentBugly.setDeviceID('demo-device-id')),
                     ),
-                    _ActionButton(
-                      label: '设置设备型号 (Android)',
-                      onPressed: () => _run('设置设备型号', () => FlutterTencentBugly.setDeviceModel('Pixel 8')),
-                    ),
-                    _ActionButton(
-                      label: '设置版本号',
-                      onPressed: () => _run('设置版本号', () => FlutterTencentBugly.setVersion(_appVersion)),
-                    ),
-                    _ActionButton(
-                      label: '设置渠道 (Android)',
-                      onPressed: () => _run('设置渠道', () => FlutterTencentBugly.setChannel('play_store')),
-                    ),
-                    _ActionButton(
-                      label: '设置包名 (Android)',
-                      onPressed: () => _run('设置包名', () => FlutterTencentBugly.setPackageName('com.example.demo')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _Section(
-                  title: '日志（Crash 时随之上报）',
-                  children: <Widget>[
-                    for (final LogLevel level in LogLevel.values)
+                    if (_showDeviceModel)
                       _ActionButton(
-                        label: level.name,
-                        onPressed: () => _run(
-                          '输出 ${level.name} 日志',
-                          () => FlutterTencentBugly.log(
-                            tag: 'BuglyDemo',
-                            message: '这是一条 ${level.name} 级别的日志',
-                            level: level,
-                          ),
-                        ),
+                        label: '设置设备型号',
+                        onPressed: () => _run('设置设备型号', () => FlutterTencentBugly.setDeviceModel('Pixel 8')),
+                      ),
+                    if (_showVersion)
+                      _ActionButton(
+                        label: '设置版本号',
+                        onPressed: () => _run('设置版本号', () => FlutterTencentBugly.setVersion(_appVersion)),
+                      ),
+                    if (_showAndroid)
+                      _ActionButton(
+                        label: '设置渠道',
+                        onPressed: () => _run('设置渠道', () => FlutterTencentBugly.setChannel('play_store')),
+                      ),
+                    if (_showAndroid)
+                      _ActionButton(
+                        label: '设置包名',
+                        onPressed: () => _run('设置包名', () => FlutterTencentBugly.setPackageName('com.example.demo')),
                       ),
                   ],
                 ),
@@ -221,6 +287,7 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                   title: '异常上报',
                   children: <Widget>[
                     _ActionButton(label: '上报已捕获异常', onPressed: () => _run('上报已捕获异常', _postCaughtException)),
+                    _ActionButton(label: '上报 Error 对象异常', onPressed: () => _run('postError 上报异常', _postError)),
                     _ActionButton(
                       label: '上报自定义异常',
                       onPressed: () => _run(
@@ -259,15 +326,155 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                         throw StateError('IgnoreMe: 该异常会被 filterPattern 过滤');
                       },
                     ),
-                    _ActionButton(
-                      label: '触发 Java 崩溃 (Android)',
-                      onPressed: () {
-                        _addLog('💥 触发原生 Java 崩溃，App 将立即退出，重启后可在 Bugly 后台查看');
-                        FlutterTencentBugly.testJavaCrash();
-                      },
-                    ),
+                    if (_showAndroid)
+                      _ActionButton(
+                        label: '触发 Java 崩溃',
+                        onPressed: () {
+                          _addLog('💥 触发原生 Java 崩溃，App 将立即退出，重启后可在 Bugly 后台查看');
+                          unawaited(FlutterTencentBugly.testJavaCrash());
+                        },
+                      ),
                   ],
                 ),
+                if (_showOhos) ...<Widget>[
+                  const SizedBox(height: 16),
+                  _Section(
+                    title: 'HarmonyOS 专属能力',
+                    children: <Widget>[
+                      _ActionButton(
+                        label: '模拟 Js 异常',
+                        onPressed: () {
+                          _addLog('💥 模拟 Js 异常，App 可能退出，重启后可在 Bugly 后台查看');
+                          FlutterTencentBugly.testCrash(type: OhosCrashType.js);
+                        },
+                      ),
+                      _ActionButton(
+                        label: '模拟 Cpp 异常',
+                        onPressed: () {
+                          _addLog('💥 模拟 Native(Cpp) 异常，App 可能退出，重启后可在 Bugly 后台查看');
+                          FlutterTencentBugly.testCrash(type: OhosCrashType.cpp);
+                        },
+                      ),
+                      _ActionButton(
+                        label: '模拟 AppFreeze',
+                        onPressed: () {
+                          _addLog('💥 模拟 AppFreeze，触发后请适当滑动屏幕以触发 Freeze 判定');
+                          FlutterTencentBugly.testCrash(type: OhosCrashType.appFreeze);
+                        },
+                      ),
+                      _ActionButton(
+                        label: '隐私授权 (true)',
+                        onPressed: () => _run(
+                          '更新隐私授权状态为已授权',
+                          () => FlutterTencentBugly.updatePrivacyInfoAuthorized(authorized: true),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '打开 Crash 监控',
+                        onPressed: () => _run(
+                          '打开 Crash 监控',
+                          () => FlutterTencentBugly.setCrashMonitorEnabled(isFreeze: false, enabled: true),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '关闭 Freeze 监控',
+                        onPressed: () => _run(
+                          '关闭 Freeze 监控',
+                          () => FlutterTencentBugly.setCrashMonitorEnabled(isFreeze: true, enabled: false),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '开启性能模块',
+                        onPressed: () => _run(
+                          '开启卡顿/内存性能模块',
+                          () => FlutterTencentBugly.setPerfMonitorsEnabled(
+                            modules: <OhosPerfModule>[OhosPerfModule.jank, OhosPerfModule.memoryMetric],
+                            enabled: true,
+                          ),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: _ohosCrashListening ? '取消异常回调' : '注册异常回调',
+                        onPressed: _toggleOhosCrashListener,
+                      ),
+                      _ActionButton(
+                        label: _ohosFreezeListening ? '取消 Freeze 回调' : '注册 Freeze 回调',
+                        onPressed: _toggleOhosFreezeListener,
+                      ),
+                      _ActionButton(
+                        label: '进入自定义场景',
+                        onPressed: () => _run(
+                          '进入自定义场景 $_ohosSceneName',
+                          () => FlutterTencentBugly.enterScene(sceneName: _ohosSceneName),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '退出自定义场景',
+                        onPressed: () => _run(
+                          '退出自定义场景 $_ohosSceneName',
+                          () => FlutterTencentBugly.exitScene(sceneName: _ohosSceneName),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '移除 level 自定义数据',
+                        onPressed: () => _run('移除 level 自定义数据', () => FlutterTencentBugly.removeUserData(key: 'level')),
+                      ),
+                      _ActionButton(
+                        label: '清空自定义数据',
+                        onPressed: () => _run('清空自定义数据', FlutterTencentBugly.clearUserData),
+                      ),
+                      _ActionButton(label: '设置自定义附件路径', onPressed: () => _run('设置自定义附件路径', _setCustomFilePaths)),
+                      _ActionButton(
+                        label: '设置个例标签 (9527)',
+                        onPressed: () =>
+                            _run('设置个例标签（需先在管理台申请）', () => FlutterTencentBugly.setCaseLabels(labels: <String>['9527'])),
+                      ),
+                      _ActionButton(
+                        label: '停止全部性能模块',
+                        onPressed: () => _run('停止全部性能模块', FlutterTencentBugly.stopAllPerfMonitors),
+                      ),
+                      _ActionButton(
+                        label: '保留 FaultLog 文件',
+                        onPressed: () => _run(
+                          '设置上报后不删除 FaultLog',
+                          () => FlutterTencentBugly.setDeleteFaultLogFileAfterUpload(shouldDelete: false),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '上报异常并先落盘',
+                        onPressed: () => _run(
+                          '上报异常（storeFirst，下次启动上报）',
+                          () => FlutterTencentBugly.postException(
+                            message: 'storeFirst demo',
+                            detail: 'at demo/storeFirst',
+                            type: 'StoreFirstDemo',
+                            storeFirst: true,
+                          ),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '上报 Crash 关联错误',
+                        onPressed: () => _run(
+                          '上报 Crash 关联错误',
+                          () => FlutterTencentBugly.postCrashRelatedError(
+                            message: 'crash related demo',
+                            detail: 'at demo/postCrashRelatedError',
+                            type: 'CrashRelatedDemo',
+                          ),
+                        ),
+                      ),
+                      _ActionButton(
+                        label: '上报进程退出原因',
+                        onPressed: () => _run('上报进程退出原因', () async {
+                          final bool invoked = await FlutterTencentBugly.postLastExitReason();
+                          if (!invoked) {
+                            throw StateError('原生缺少 abilityName 或 launchParam，未调用上报接口');
+                          }
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
