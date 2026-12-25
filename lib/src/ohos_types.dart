@@ -36,9 +36,6 @@ enum OhosPerfModule {
   /// 资源泄漏（原生 ModuleName.RESOURCE_LEAK = "resource_leak"）
   resourceLeak('resource_leak'),
 
-  /// AddressSanitizer（原生 ModuleName.ASAN = "asan"）
-  asan('asan'),
-
   /// 开启全部性能模块（原生 ModuleName.AllModules）。
   /// 该值与其他模块互斥，原生侧遇到后直接取 AllModules 数组。
   allModules('AllModules');
@@ -64,36 +61,4 @@ enum OhosCrashType {
 
   /// 传给原生侧的标识
   final int key;
-}
-
-/// 原生崩溃回调事件，对应 `ICrashListener` 的两个回调方法。
-///
-/// [kind] 为 `crash`（`onCrash`，仅 JsCrash / CppCrash）或
-/// `hiAppEvent`（`onHiAppEventReceive`，支持 Crash 和 Freeze）。
-class OhosCrashEvent {
-  const OhosCrashEvent({
-    required this.kind,
-    required this.crashType,
-    required this.crashName,
-    required this.crashMsg,
-    required this.crashStack,
-  });
-
-  /// 回调来源：`crash` 或 `hiAppEvent`
-  final String kind;
-
-  /// 异常类型，当前仅支持 JsCrash、CppCrash
-  final String crashType;
-
-  /// 异常名称
-  final String crashName;
-
-  /// 异常信息（CppCrash 不支持时为空串）
-  final String crashMsg;
-
-  /// 异常堆栈（CppCrash 不支持时为空串）
-  final String crashStack;
-
-  @override
-  String toString() => 'OhosCrashEvent(kind: $kind, type: $crashType, name: $crashName)';
 }

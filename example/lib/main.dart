@@ -21,13 +21,6 @@ void main() {
       WidgetsFlutterBinding.ensureInitialized();
 
       try {
-        /// 鸿蒙端：SDK 自身日志适配器必须在 init 之前安装；这里仅打印到控制台。
-        if (Platform.operatingSystem == 'ohos') {
-          FlutterTencentBugly.setLogAdapter((String level, String tag, String message) {
-            debugPrint('[BuglySDK][$level] $tag: $message');
-          });
-        }
-
         /// 初始化 Bugly，传入哪个平台的配置就初始化哪个平台。
         /// HarmonyOS 接入 Bugly 专业版，deviceId 为必填项。
         final bool success = await FlutterTencentBugly.init(
@@ -38,7 +31,7 @@ void main() {
             isDebugMode: true,
             isDevelopmentDevice: true,
           ),
-          android: const FlutterTencentBuglyAndroidConfig(appId: _androidAppId, reportDelay: 10),
+          android: const FlutterTencentBuglyAndroidConfig(appId: _androidAppId, reportDelay: 10000),
           ios: const FlutterTencentBuglyIOSConfig(appId: _iosAppId),
           ohos: const FlutterTencentBuglyOHOSConfig(
             appId: _ohosAppId,
@@ -109,19 +102,11 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
   /// 是否展示版本号设置：仅 Android 与 iOS 支持。
   bool get _showVersion => _showAndroid || _showIOS;
 
-  /// 是否已注册鸿蒙原生异常回调
-  bool _ohosCrashListening = false;
-
-  /// 是否已注册鸿蒙 Freeze 回调
-  bool _ohosFreezeListening = false;
-
-  /// 演示用自定义场景名称
-  static const String _ohosSceneName = 'demo_scene';
-
   @override
   void initState() {
     super.initState();
     _initPlatformState();
+    _loadAppVersion();
   }
 
   Future<void> _initPlatformState() async {
@@ -133,7 +118,9 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
     }
     if (!mounted) return;
     setState(() => _platformVersion = version);
+  }
 
+  Future<void> _loadAppVersion() async {
     final PackageInfo info = await PackageInfo.fromPlatform();
     if (!mounted) return;
     setState(() => _appVersion = info.version);
@@ -167,46 +154,6 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
         extra: <String, dynamic>{'page': 'demo', 'action': 'postCaughtException'},
       );
     }
-  }
-
-  /// 使用 `postError` 上报已捕获异常，保留原始 error 对象与 Dart 堆栈
-  Future<void> _postError() async {
-    try {
-      throw const FormatException('模拟的 postError 异常');
-    } catch (error, stackTrace) {
-      await FlutterTencentBugly.postError(
-        error: error,
-        stackTrace: stackTrace,
-        extra: <String, dynamic>{'page': 'demo', 'action': 'postError'},
-      );
-    }
-  }
-
-  /// 创建一个真实附件文件并设置为 Crash / Freeze 自定义附件
-  Future<void> _setCustomFilePaths() async {
-    final File file = File('${Directory.systemTemp.path}/bugly_demo_attachment.log');
-    await file.writeAsString('Bugly demo custom attachment\n', flush: true);
-    await FlutterTencentBugly.setCustomFilePaths(paths: <String>[file.path]);
-  }
-
-  /// 注册或取消鸿蒙原生异常回调，事件经反向通道送达后写入操作日志
-  void _toggleOhosCrashListener() {
-    _ohosCrashListening = !_ohosCrashListening;
-    FlutterTencentBugly.setCrashListener(
-      _ohosCrashListening
-          ? (OhosCrashEvent event) => _addLog('🔔 鸿蒙异常回调：${event.kind} / ${event.crashType} / ${event.crashName}')
-          : null,
-    );
-    _addLog(_ohosCrashListening ? '已注册鸿蒙异常回调' : '已取消鸿蒙异常回调');
-    setState(() {});
-  }
-
-  /// 注册或取消鸿蒙 Freeze 回调
-  void _toggleOhosFreezeListener() {
-    _ohosFreezeListening = !_ohosFreezeListening;
-    FlutterTencentBugly.setFreezeListener(_ohosFreezeListening ? () => _addLog('🔔 收到鸿蒙 AppFreeze 回调') : null);
-    _addLog(_ohosFreezeListening ? '已注册鸿蒙 Freeze 回调' : '已取消鸿蒙 Freeze 回调');
-    setState(() {});
   }
 
   @override
@@ -287,7 +234,6 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                   title: '异常上报',
                   children: <Widget>[
                     _ActionButton(label: '上报已捕获异常', onPressed: () => _run('上报已捕获异常', _postCaughtException)),
-                    _ActionButton(label: '上报 Error 对象异常', onPressed: () => _run('postError 上报异常', _postError)),
                     _ActionButton(
                       label: '上报自定义异常',
                       onPressed: () => _run(
@@ -394,51 +340,12 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                         ),
                       ),
                       _ActionButton(
-                        label: _ohosCrashListening ? '取消异常回调' : '注册异常回调',
-                        onPressed: _toggleOhosCrashListener,
-                      ),
-                      _ActionButton(
-                        label: _ohosFreezeListening ? '取消 Freeze 回调' : '注册 Freeze 回调',
-                        onPressed: _toggleOhosFreezeListener,
-                      ),
-                      _ActionButton(
-                        label: '进入自定义场景',
-                        onPressed: () => _run(
-                          '进入自定义场景 $_ohosSceneName',
-                          () => FlutterTencentBugly.enterScene(sceneName: _ohosSceneName),
-                        ),
-                      ),
-                      _ActionButton(
-                        label: '退出自定义场景',
-                        onPressed: () => _run(
-                          '退出自定义场景 $_ohosSceneName',
-                          () => FlutterTencentBugly.exitScene(sceneName: _ohosSceneName),
-                        ),
-                      ),
-                      _ActionButton(
                         label: '移除 level 自定义数据',
                         onPressed: () => _run('移除 level 自定义数据', () => FlutterTencentBugly.removeUserData(key: 'level')),
                       ),
                       _ActionButton(
                         label: '清空自定义数据',
                         onPressed: () => _run('清空自定义数据', FlutterTencentBugly.clearUserData),
-                      ),
-                      _ActionButton(label: '设置自定义附件路径', onPressed: () => _run('设置自定义附件路径', _setCustomFilePaths)),
-                      _ActionButton(
-                        label: '设置个例标签 (9527)',
-                        onPressed: () =>
-                            _run('设置个例标签（需先在管理台申请）', () => FlutterTencentBugly.setCaseLabels(labels: <String>['9527'])),
-                      ),
-                      _ActionButton(
-                        label: '停止全部性能模块',
-                        onPressed: () => _run('停止全部性能模块', FlutterTencentBugly.stopAllPerfMonitors),
-                      ),
-                      _ActionButton(
-                        label: '保留 FaultLog 文件',
-                        onPressed: () => _run(
-                          '设置上报后不删除 FaultLog',
-                          () => FlutterTencentBugly.setDeleteFaultLogFileAfterUpload(shouldDelete: false),
-                        ),
                       ),
                       _ActionButton(
                         label: '上报异常并先落盘',
@@ -451,26 +358,6 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                             storeFirst: true,
                           ),
                         ),
-                      ),
-                      _ActionButton(
-                        label: '上报 Crash 关联错误',
-                        onPressed: () => _run(
-                          '上报 Crash 关联错误',
-                          () => FlutterTencentBugly.postCrashRelatedError(
-                            message: 'crash related demo',
-                            detail: 'at demo/postCrashRelatedError',
-                            type: 'CrashRelatedDemo',
-                          ),
-                        ),
-                      ),
-                      _ActionButton(
-                        label: '上报进程退出原因',
-                        onPressed: () => _run('上报进程退出原因', () async {
-                          final bool invoked = await FlutterTencentBugly.postLastExitReason();
-                          if (!invoked) {
-                            throw StateError('原生缺少 abilityName 或 launchParam，未调用上报接口');
-                          }
-                        }),
                       ),
                     ],
                   ),

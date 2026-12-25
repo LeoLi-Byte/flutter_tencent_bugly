@@ -12,6 +12,9 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   /// 全局异常捕获回调是否已安装，避免重复调用 [runGuarded] 时重复注册。
   bool _errorHandlersInstalled = false;
 
+  /// 最近一次 [runGuarded] 的过滤配置。处理器只安装一次，但重复调用时应使用新配置。
+  _ExceptionFilter? _globalExceptionFilter;
+
   /// 安装前的 [FlutterError.onError]，用于链式调用而非覆盖。
   FlutterExceptionHandler? _previousOnError;
 
@@ -60,7 +63,10 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   }
 
   @override
-  Future<void> setUserTag(int value) => _invoke('setUserTag', <String, dynamic>{'value': value});
+  Future<void> setUserTag(int value) async {
+    if (value <= 0) return;
+    await _invoke('setUserTag', <String, dynamic>{'value': value});
+  }
 
   @override
   Future<void> setDeviceID(String value) async {
@@ -115,53 +121,10 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   });
 
   @override
-  Future<void> postError({required Object error, StackTrace? stackTrace, Map<String, dynamic>? extra}) async {
-    // Android / iOS 没有对应的 Error 对象入口，复用跨平台自定义异常通道。
-    if (!_isOHOS) {
-      await postException(
-        message: error,
-        detail: stackTrace ?? StackTrace.current,
-        type: error.runtimeType,
-        extra: extra,
-      );
-      return;
-    }
-
-    await _invoke('postError', <String, dynamic>{
-      'type': error.runtimeType.toString(),
-      'message': error.toString(),
-      'detail': (stackTrace ?? StackTrace.current).toString(),
-      'data': ?extra,
-    });
-  }
-
-  @override
-  Future<void> postCrashRelatedError({required dynamic message, required dynamic detail, dynamic type}) async {
-    if (!_isOHOS) return;
-    await _invoke('postCrashRelatedError', <String, dynamic>{
-      'message': message.toString(),
-      'detail': detail.toString(),
-      'type': ?type?.toString().value,
-    });
-  }
-
-  @override
   Future<void> testJavaCrash() async {
     if (!_isAndroid) return;
     await _invoke('testJavaCrash');
   }
-
-  /// 鸿蒙端异常回调，由原生侧通过反向通道触发；为 null 表示未注册。
-  void Function(OhosCrashEvent event)? _ohosCrashListener;
-
-  /// 鸿蒙端 AppFreeze 回调，由原生侧通过反向通道触发；为 null 表示未注册。
-  void Function()? _ohosFreezeListener;
-
-  /// Bugly SDK 自身日志导出回调；为 null 表示停止向 Dart 转发。
-  void Function(String level, String tag, String message)? _ohosLogAdapter;
-
-  /// 反向通道处理器是否已安装，避免重复 setMethodCallHandler。
-  bool _ohosHandlerInstalled = false;
 
   @override
   Future<void> testCrash({required OhosCrashType type}) async {
@@ -191,26 +154,6 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   }
 
   @override
-  void setCrashListener(void Function(OhosCrashEvent event)? listener) {
-    if (!_isOHOS) return;
-    _ohosCrashListener = listener;
-    _ensureOhosChannelHandler();
-
-    // 原生侧始终持有 ICrashListener 实例，通过该开关控制是否真正回传事件。
-    unawaited(_invoke('setCrashListener', <String, dynamic>{'enabled': listener != null}));
-  }
-
-  @override
-  void setFreezeListener(void Function()? listener) {
-    if (!_isOHOS) return;
-    _ohosFreezeListener = listener;
-    _ensureOhosChannelHandler();
-
-    // 原生侧始终持有 IFreezeListener 实例，通过该开关控制是否真正回传事件。
-    unawaited(_invoke('setFreezeListener', <String, dynamic>{'enabled': listener != null}));
-  }
-
-  @override
   Future<void> removeUserData({required String key}) async {
     if (!_isOHOS || key.isBlank) return;
     await _invoke('removeUserData', <String, dynamic>{'key': key});
@@ -220,99 +163,6 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   Future<void> clearUserData() async {
     if (!_isOHOS) return;
     await _invoke('clearUserData');
-  }
-
-  @override
-  Future<void> setCustomFilePaths({required List<String> paths}) async {
-    if (!_isOHOS) return;
-    final List<String> validPaths = paths.where((String path) => !path.isBlank).toList();
-    if (validPaths.isEmpty) return;
-    await _invoke('setCustomFilePaths', <String, dynamic>{'paths': validPaths});
-  }
-
-  @override
-  Future<void> enterScene({required String sceneName}) async {
-    if (!_isOHOS || sceneName.isBlank) return;
-    await _invoke('enterScene', <String, dynamic>{'sceneName': sceneName});
-  }
-
-  @override
-  Future<void> exitScene({required String sceneName}) async {
-    if (!_isOHOS || sceneName.isBlank) return;
-    await _invoke('exitScene', <String, dynamic>{'sceneName': sceneName});
-  }
-
-  @override
-  Future<void> setDeleteFaultLogFileAfterUpload({required bool shouldDelete}) async {
-    if (!_isOHOS) return;
-    await _invoke('setDeleteFaultLogFileAfterUpload', <String, dynamic>{'shouldDelete': shouldDelete});
-  }
-
-  @override
-  Future<void> stopAllPerfMonitors() async {
-    if (!_isOHOS) return;
-    await _invoke('stopAllPerfMonitors');
-  }
-
-  @override
-  Future<void> setCaseLabels({required List<String> labels}) async {
-    if (!_isOHOS) return;
-    final List<String> validLabels = labels.where((String label) => !label.isBlank).toList();
-    // 全为空白且入参非空视为误传，忽略；传入空列表则用于清空已有标签。
-    if (validLabels.isEmpty && labels.isNotEmpty) return;
-    await _invoke('setCaseLabels', <String, dynamic>{'labels': validLabels});
-  }
-
-  @override
-  void setLogAdapter(void Function(String level, String tag, String message)? adapter) {
-    if (!_isOHOS) return;
-    _ohosLogAdapter = adapter;
-    _ensureOhosChannelHandler();
-
-    // 原生侧只安装一次适配器，之后由 enabled 开关决定是否真正回传。
-    unawaited(_invoke('setLogAdapter', <String, dynamic>{'enabled': adapter != null}));
-  }
-
-  @override
-  Future<bool> postLastExitReason({String? abilityName}) async {
-    if (!_isOHOS) return false;
-    final bool? result = await methodChannel.invokeMethod<bool>('postLastExitReason', <String, dynamic>{
-      'abilityName': ?abilityName.value,
-    });
-    return result ?? false;
-  }
-
-  /// 注册原生 -> Dart 反向通道处理器，Crash / Freeze / SDK 日志共用同一个 channel。
-  void _ensureOhosChannelHandler() {
-    if (_ohosHandlerInstalled) return;
-    _ohosHandlerInstalled = true;
-    methodChannel.setMethodCallHandler(_handleNativeCall);
-  }
-
-  /// 处理原生 -> Dart 的反向通道调用，分发异常、Freeze 与 SDK 日志事件。
-  Future<dynamic> _handleNativeCall(MethodCall call) async {
-    if (call.method == 'onOhosCrashEvent') {
-      final Map<dynamic, dynamic> args = call.arguments as Map<dynamic, dynamic>;
-      _ohosCrashListener?.call(
-        OhosCrashEvent(
-          kind: args['kind'] as String,
-          crashType: args['crashType'] as String,
-          crashName: args['crashName'] as String,
-          crashMsg: (args['crashMsg'] as String?) ?? '',
-          crashStack: (args['crashStack'] as String?) ?? '',
-        ),
-      );
-    } else if (call.method == 'onOhosFreeze') {
-      _ohosFreezeListener?.call();
-    } else if (call.method == 'onOhosLog') {
-      final Map<dynamic, dynamic> args = call.arguments as Map<dynamic, dynamic>;
-      _ohosLogAdapter?.call(
-        args['level'] as String,
-        (args['tag'] as String?) ?? '',
-        (args['message'] as String?) ?? '',
-      );
-    }
-    return null;
   }
 
   /// 统一的通道调用入口：不支持的平台直接跳过，不再向原生侧发消息。
@@ -347,19 +197,22 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
 
   /// 安装全局异常捕获回调，捕获框架异常与逃逸出 [Zone] 的未处理异常。
   void _installErrorHandlers(_ExceptionFilter filter) {
+    _globalExceptionFilter = filter;
     if (_errorHandlersInstalled) return;
     _errorHandlersInstalled = true;
 
     /// Capture errors reported by the Flutter framework, chaining the
     /// previously registered handler instead of replacing it.
     _previousOnError = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails details) => _handleException(details, filter);
+    FlutterError.onError = (FlutterErrorDetails details) {
+      _handleException(details, _globalExceptionFilter ?? filter);
+    };
 
     /// Capture errors that escape the [Zone] and reach the root isolate,
     /// e.g. errors thrown from native platform channel callbacks.
     _previousPlatformOnError = PlatformDispatcher.instance.onError;
     PlatformDispatcher.instance.onError = (Object error, StackTrace stackTrace) {
-      _handleException(FlutterErrorDetails(exception: error, stack: stackTrace), filter);
+      _handleException(FlutterErrorDetails(exception: error, stack: stackTrace), _globalExceptionFilter ?? filter);
       return _previousPlatformOnError?.call(error, stackTrace) ?? true;
     };
   }
@@ -367,16 +220,33 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   /// 先执行自定义异常处理，再按条件过滤并上报异常。
   void _handleException(FlutterErrorDetails details, _ExceptionFilter filter) {
     /// 自定义异常处理，可用于异常打印、双上报等定制逻辑。该字段不影响上报。
-    (filter.onException ?? _previousOnError ?? FlutterError.presentError).call(details);
+    try {
+      (filter.onException ?? _previousOnError ?? FlutterError.presentError).call(details);
+    } catch (_) {
+      // 用户的 onException 不应阻断原始异常的过滤与上报。
+    }
 
     final Object error = details.exception;
 
     /// 不上报的规则判断
+    if (!filter.reportInDebugMode && kDebugMode) return;
     final String? pattern = filter.filterPattern;
-    if ((!filter.reportInDebugMode && kDebugMode) || (pattern != null && RegExp(pattern).hasMatch(error.toString()))) {
-      return;
+    if (pattern != null) {
+      try {
+        if (RegExp(pattern).hasMatch(error.toString())) return;
+      } on FormatException {
+        // 非法正则不应让异常处理器再次抛出；按“不过滤”处理。
+      }
     }
-    postException(type: error.runtimeType, message: error, detail: details.stack ?? StackTrace.current);
+
+    // 通道上报是异步操作；失败必须在当前 Future 内吞掉，避免再次进入 Zone 形成循环。
+    unawaited(
+      postException(
+        type: error.runtimeType,
+        message: error,
+        detail: details.stack ?? StackTrace.current,
+      ).onError((Object _, StackTrace _) {}),
+    );
   }
 
   /// 判断是否是支持的平台

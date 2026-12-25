@@ -132,28 +132,6 @@ abstract class FlutterTencentBuglyPlatform extends PlatformInterface {
     throw UnimplementedError('postException() has not been implemented.');
   }
 
-  /// {@template plugin.flutter_tencent_bugly.postError}
-  /// 上报一个已捕获的 Dart 异常对象。
-  ///
-  /// HarmonyOS 映射原生 `Bugly.postError`；Android / iOS 退化为 [postException]。
-  /// [stackTrace] 为异常堆栈；未传时使用当前调用栈。[extra] 会序列化为 JSON
-  /// 并作为 HarmonyOS 的 `extraData` 附件；不需要先调用 `toString()`。
-  /// {@endtemplate}
-  Future<void> postError({required Object error, StackTrace? stackTrace, Map<String, dynamic>? extra}) {
-    throw UnimplementedError('postError() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.postCrashRelatedError}
-  /// 上报一条与 Crash 关联的自定义错误，映射 HarmonyOS 0.7.2 的
-  /// `Bugly.postCrashRelatedError(name, message, stack)`。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。[type]、[message] 与 [detail] 对应原生
-  /// 的 name、message、stack；三者任一为空白时原生会忽略本次上报。
-  /// {@endtemplate}
-  Future<void> postCrashRelatedError({required dynamic message, required dynamic detail, dynamic type}) {
-    throw UnimplementedError('postCrashRelatedError() has not been implemented.');
-  }
-
   /// {@template plugin.flutter_tencent_bugly.testJavaCrash}
   /// 主动触发一次原生 Java 崩溃，用于验证 Bugly 崩溃上报链路是否正常。
   ///
@@ -206,27 +184,6 @@ abstract class FlutterTencentBuglyPlatform extends PlatformInterface {
     throw UnimplementedError('setPerfMonitorsEnabled() has not been implemented.');
   }
 
-  /// {@template plugin.flutter_tencent_bugly.setCrashListener}
-  /// 注册异常回调，原生发生 Js / Cpp Crash 或收到 HiAppEvent 异常事件时，
-  /// 会通过 [listener] 回调 [OhosCrashEvent]；传入 `null` 可取消回调。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。注意异常现场回调的送达时机不保证稳定，
-  /// 回调内请勿执行复杂操作。
-  /// {@endtemplate}
-  void setCrashListener(void Function(OhosCrashEvent event)? listener) {
-    throw UnimplementedError('setCrashListener() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.setFreezeListener}
-  /// 注册 AppFreeze 回调，原生触发 Freeze 时通知 Dart；传入 `null` 取消回调。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。与 [setCrashListener] 不同，该回调没有
-  /// 异常类型、名称与堆栈参数；请勿在回调内执行复杂操作。
-  /// {@endtemplate}
-  void setFreezeListener(void Function()? listener) {
-    throw UnimplementedError('setFreezeListener() has not been implemented.');
-  }
-
   /// {@template plugin.flutter_tencent_bugly.removeUserData}
   /// 移除指定 key 的自定义数据。
   ///
@@ -243,93 +200,6 @@ abstract class FlutterTencentBuglyPlatform extends PlatformInterface {
   /// {@endtemplate}
   Future<void> clearUserData() {
     throw UnimplementedError('clearUserData() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.setCustomFilePaths}
-  /// 设置随 Crash / Freeze 上报的业务自定义附件路径。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。附件在异常重启进程后打包上传，后台展示为
-  /// `custom_log.gzip`；路径数组总长度需在 1024 字符以内，且最多 64 个键值对。
-  /// 空白路径会被过滤，列表为空时不发起调用。
-  /// {@endtemplate}
-  Future<void> setCustomFilePaths({required List<String> paths}) {
-    throw UnimplementedError('setCustomFilePaths() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.enterScene}
-  /// 进入自定义场景，用于异常时的场景字段与性能指标下钻。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。需与 [exitScene] 成对使用；
-  /// 多次进入会覆盖之前的场景名称。空白名称会被忽略。
-  /// {@endtemplate}
-  Future<void> enterScene({required String sceneName}) {
-    throw UnimplementedError('enterScene() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.exitScene}
-  /// 退出自定义场景，名称需与 [enterScene] 传入的一致，否则不会退出。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。空白名称会被忽略。
-  /// {@endtemplate}
-  Future<void> exitScene({required String sceneName}) {
-    throw UnimplementedError('exitScene() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.setDeleteFaultLogFileAfterUpload}
-  /// 设置 Bugly 上报完系统 FaultLog 附件后是否删除原文件。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。SDK 默认上报后删除；如业务希望自行管理
-  /// FaultLog 文件，可设为 `false`，但需注意系统缓存区写满后可能影响后续 FaultLog 生成。
-  /// {@endtemplate}
-  Future<void> setDeleteFaultLogFileAfterUpload({required bool shouldDelete}) {
-    throw UnimplementedError('setDeleteFaultLogFileAfterUpload() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.stopAllPerfMonitors}
-  /// 停止全部性能监控模块。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。之后可通过
-  /// [setPerfMonitorsEnabled] 重新开启指定模块。
-  /// {@endtemplate}
-  Future<void> stopAllPerfMonitors() {
-    throw UnimplementedError('stopAllPerfMonitors() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.setCaseLabels}
-  /// 设置个例标签，标签 ID 需先在 Bugly 管理台「设置 → 产品配置 → 标签」中申请。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。重复调用会覆盖上一次设置的全部标签；
-  /// 传入空列表可清空标签。与 [setUserTag] 的整型标签映射不同，这里直接使用
-  /// 专业版 `setCaseLabel` 的字符串标签 ID。
-  /// {@endtemplate}
-  Future<void> setCaseLabels({required List<String> labels}) {
-    throw UnimplementedError('setCaseLabels() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.setLogAdapter}
-  /// 将 Bugly SDK 自身日志导出到 Dart，由业务自行打印或接入日志系统。
-  ///
-  /// 仅支持 HarmonyOS，其他平台为空实现。[adapter] 的三个参数依次为级别
-  /// （`debug` / `info` / `warn` / `error` / `fatal`）、tag 与日志内容；
-  /// 传入 `null` 停止向 Dart 转发。**需在 [init] 之前调用**，初始化后设置可能不生效。
-  /// {@endtemplate}
-  void setLogAdapter(void Function(String level, String tag, String message)? adapter) {
-    throw UnimplementedError('setLogAdapter() has not been implemented.');
-  }
-
-  /// {@template plugin.flutter_tencent_bugly.postLastExitReason}
-  /// 上报一条进程退出原因，需在 [init] 完成后调用。
-  ///
-  /// 仅支持 HarmonyOS，其他平台返回 `false`。[abilityName] 缺省时使用当前已绑定的
-  /// UIAbility 名称。由于 `AbilityConstant.LaunchParam` 只能在宿主
-  /// `EntryAbility.onCreate(want, launchParam)` 中取得，宿主需先调用一次
-  /// 插件类的静态方法 `FlutterTencentBuglyPlugin.setLaunchParam(launchParam)`。
-  ///
-  /// 返回值表示是否已调用原生接口：缺少 abilityName / launchParam 或平台不支持时
-  /// 返回 `false`，不代表数据已经完成上报。
-  /// {@endtemplate}
-  Future<bool> postLastExitReason({String? abilityName}) {
-    throw UnimplementedError('postLastExitReason() has not been implemented.');
   }
 
   /// {@template plugin.flutter_tencent_bugly.runGuarded}

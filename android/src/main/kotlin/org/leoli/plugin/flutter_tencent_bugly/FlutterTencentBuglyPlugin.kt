@@ -107,7 +107,9 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
      * 读取 MethodCall 中类型为 [T] 的参数，参数缺失时不执行 [block]
      */
     private inline fun <reified T> withArg(
-        call: MethodCall, key: String, crossinline block: (T) -> Unit
+        call: MethodCall,
+        key: String,
+        crossinline block: (T) -> Unit
     ) {
         call.argument<T>(key)?.let { block(it) }
     }
@@ -116,9 +118,11 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
      * 读取 MethodCall 中的字符串参数，参数缺失或为空白时不执行 [block]
      */
     private inline fun withNonEmptyStringArg(
-        call: MethodCall, key: String, crossinline block: (String) -> Unit
+        call: MethodCall,
+        key: String,
+        crossinline block: (String) -> Unit
     ) {
-        withArg<String>(call, key) { value -> if (value.isNotEmpty()) block(value) }
+        withArg<String>(call, key) { value -> if (value.isNotBlank()) block(value) }
     }
 
     /**

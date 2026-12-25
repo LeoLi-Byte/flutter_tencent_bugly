@@ -70,6 +70,20 @@ void main() {
     await platform.putUserData(key: 'level', value: '');
   });
 
+  test('setUserTag ignores non-positive values and forwards positive values', () async {
+    final List<MethodCall> calls = <MethodCall>[];
+    mockChannel(calls, null);
+
+    await platform.setUserTag(0);
+    await platform.setUserTag(-1);
+    expect(calls, isEmpty);
+
+    await platform.setUserTag(9527);
+    expect(calls, hasLength(1));
+    expect(calls.single.method, 'setUserTag');
+    expect((calls.single.arguments as Map<dynamic, dynamic>)['value'], 9527);
+  });
+
   test('init forwards Android config keys to method channel', () async {
     final List<MethodCall> calls = <MethodCall>[];
     mockChannel(calls, true);
@@ -77,6 +91,7 @@ void main() {
     await platform.init(
       android: const FlutterTencentBuglyAndroidConfig(
         appId: 'test-app-id',
+        reportDelay: 20000,
         enablePersonalInfoCollect: false,
         enableAnrProcessInfoCollect: false,
         enableAllThreadStackOnCrash: false,
@@ -89,6 +104,7 @@ void main() {
     expect(call.method, 'init');
     final Map<dynamic, dynamic> arguments = call.arguments as Map<dynamic, dynamic>;
     expect(arguments['appId'], 'test-app-id');
+    expect(arguments['reportDelay'], 20000);
     expect(arguments['enablePersonalInfoCollect'], isFalse);
     expect(arguments['enableAnrProcessInfoCollect'], isFalse);
     expect(arguments['enableAllThreadStackOnCrash'], isFalse);
@@ -103,19 +119,6 @@ void main() {
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'testJavaCrash');
-  });
-
-  test('postError falls back to postException on Android', () async {
-    final List<MethodCall> calls = <MethodCall>[];
-    mockChannel(calls, null);
-
-    await platform.postError(error: StateError('boom'), extra: <String, dynamic>{'page': 'demo'});
-
-    expect(calls.single.method, 'postException');
-    final Map<dynamic, dynamic> args = calls.single.arguments as Map<dynamic, dynamic>;
-    expect(args['message'], contains('boom'));
-    expect(args['type'], 'StateError');
-    expect(args['data'], <String, dynamic>{'page': 'demo'});
   });
 
   test('init forwards iOS config keys to method channel', () async {
@@ -229,42 +232,6 @@ void main() {
       await ohosPlatform.setPerfMonitorsEnabled(modules: <OhosPerfModule>[], enabled: true);
     });
 
-    test('setCrashListener registers toggle and dispatches native events', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      final List<OhosCrashEvent> events = <OhosCrashEvent>[];
-      ohosPlatform.setCrashListener(events.add);
-
-      // 注册时会向原生打开事件回传开关
-      expect(calls.single.method, 'setCrashListener');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['enabled'], isTrue);
-
-      // 模拟原生反向通道回调
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        'flutter_tencent_bugly',
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onOhosCrashEvent', <String, dynamic>{
-            'kind': 'crash',
-            'crashType': 'JsCrash',
-            'crashName': 'TypeError',
-            'crashMsg': 'boom',
-            'crashStack': 'at foo',
-          }),
-        ),
-        (_) {},
-      );
-      await Future<void>.delayed(Duration.zero);
-
-      expect(events, hasLength(1));
-      expect(events.single.crashType, 'JsCrash');
-      expect(events.single.crashName, 'TypeError');
-
-      // 取消注册后应关闭回传开关
-      ohosPlatform.setCrashListener(null);
-      expect((calls.last.arguments as Map<dynamic, dynamic>)['enabled'], isFalse);
-    });
-
     test('init asserts when OHOS deviceId is missing or blank', () {
       expect(
         () => ohosPlatform.init(
@@ -303,7 +270,6 @@ void main() {
           privacyInfoAuthorized: true,
           enablePerfModules: <OhosPerfModule>[OhosPerfModule.jank, OhosPerfModule.resourceLeak],
           appVersionMode: OhosAppVersionMode.gray,
-          sdkLogMode: true,
         ),
       );
 
@@ -322,7 +288,6 @@ void main() {
       expect(args['privacyInfoAuthorized'], isTrue);
       expect(args['enablePerfModules'], <String>['looper_stack', 'resource_leak']);
       expect(args['appVersionMode'], 'Gray');
-      expect(args['sdkLogMode'], isTrue);
     });
 
     test('shared metadata APIs forward on OHOS', () async {
@@ -368,133 +333,6 @@ void main() {
       await ohosPlatform.removeUserData(key: '   ');
     });
 
-    test('setCustomFilePaths filters blank paths', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.setCustomFilePaths(paths: <String>['/tmp/a.log', '', '   ', '/tmp/b.log']);
-
-      expect(calls.single.method, 'setCustomFilePaths');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['paths'], <String>['/tmp/a.log', '/tmp/b.log']);
-    });
-
-    test('setCustomFilePaths skips when every path is blank', () async {
-      failOnChannelCall();
-      await ohosPlatform.setCustomFilePaths(paths: <String>['', '  ']);
-    });
-
-    test('enter/exit scene forward names and drop blanks', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.enterScene(sceneName: 'checkout');
-      await ohosPlatform.exitScene(sceneName: 'checkout');
-
-      expect(calls[0].method, 'enterScene');
-      expect((calls[0].arguments as Map<dynamic, dynamic>)['sceneName'], 'checkout');
-      expect(calls[1].method, 'exitScene');
-      expect((calls[1].arguments as Map<dynamic, dynamic>)['sceneName'], 'checkout');
-
-      calls.clear();
-      await ohosPlatform.enterScene(sceneName: ' ');
-      await ohosPlatform.exitScene(sceneName: '');
-      expect(calls, isEmpty);
-    });
-
-    test('fault log deletion and stop-all-perf-monitors forward calls', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.setDeleteFaultLogFileAfterUpload(shouldDelete: false);
-      await ohosPlatform.stopAllPerfMonitors();
-
-      expect(calls[0].method, 'setDeleteFaultLogFileAfterUpload');
-      expect((calls[0].arguments as Map<dynamic, dynamic>)['shouldDelete'], isFalse);
-      expect(calls[1].method, 'stopAllPerfMonitors');
-    });
-
-    test('setFreezeListener toggles native gate and dispatches onOhosFreeze', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      int freezeCount = 0;
-      ohosPlatform.setFreezeListener(() => freezeCount++);
-
-      expect(calls.single.method, 'setFreezeListener');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['enabled'], isTrue);
-
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        'flutter_tencent_bugly',
-        const StandardMethodCodec().encodeMethodCall(const MethodCall('onOhosFreeze')),
-        (_) {},
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(freezeCount, 1);
-
-      ohosPlatform.setFreezeListener(null);
-      expect((calls.last.arguments as Map<dynamic, dynamic>)['enabled'], isFalse);
-    });
-
-    test('setCaseLabels forwards labels, supports clearing and drops blank-only input', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.setCaseLabels(labels: <String>['22096', ' 22103 ']);
-      expect(calls.single.method, 'setCaseLabels');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['labels'], <String>['22096', ' 22103 ']);
-
-      // 空列表是合法的“清空标签”语义
-      await ohosPlatform.setCaseLabels(labels: <String>[]);
-      expect(calls.last.method, 'setCaseLabels');
-      expect((calls.last.arguments as Map<dynamic, dynamic>)['labels'], isEmpty);
-
-      calls.clear();
-      await ohosPlatform.setCaseLabels(labels: <String>['', '  ']);
-      expect(calls, isEmpty);
-    });
-
-    test('setLogAdapter toggles native gate and dispatches SDK log events', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      final List<String> logs = <String>[];
-      ohosPlatform.setLogAdapter((String level, String tag, String message) {
-        logs.add('$level|$tag|$message');
-      });
-
-      expect(calls.single.method, 'setLogAdapter');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['enabled'], isTrue);
-
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        'flutter_tencent_bugly',
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onOhosLog', <String, dynamic>{'level': 'warn', 'tag': 'Bugly', 'message': 'disk full'}),
-        ),
-        (_) {},
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(logs, <String>['warn|Bugly|disk full']);
-
-      ohosPlatform.setLogAdapter(null);
-      expect((calls.last.arguments as Map<dynamic, dynamic>)['enabled'], isFalse);
-    });
-
-    test('postLastExitReason forwards ability name and returns native result', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, true);
-
-      expect(await ohosPlatform.postLastExitReason(abilityName: 'EntryAbility'), isTrue);
-      expect(calls.single.method, 'postLastExitReason');
-      expect((calls.single.arguments as Map<dynamic, dynamic>)['abilityName'], 'EntryAbility');
-
-      expect(await ohosPlatform.postLastExitReason(abilityName: '  '), isTrue);
-      expect(calls.last.method, 'postLastExitReason');
-      expect((calls.last.arguments as Map<dynamic, dynamic>).containsKey('abilityName'), isFalse);
-
-      mockChannel(calls, false);
-      expect(await ohosPlatform.postLastExitReason(), isFalse);
-    });
-
     test('postException forwards name, message, stack, extra and storeFirst', () async {
       final List<MethodCall> calls = <MethodCall>[];
       mockChannel(calls, null);
@@ -513,42 +351,6 @@ void main() {
       expect(args['type'], 'CustomError');
       expect(args['data'], <String, dynamic>{'page': 'demo'});
       expect(args['storeFirst'], isTrue);
-    });
-
-    test('postError forwards reconstructed error fields and extra', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.postError(
-        error: StateError('boom'),
-        stackTrace: StackTrace.current,
-        extra: <String, dynamic>{'page': 'postError'},
-      );
-
-      final Map<dynamic, dynamic> args = calls.single.arguments as Map<dynamic, dynamic>;
-      expect(calls.single.method, 'postError');
-      expect(args['type'], 'StateError');
-      expect(args['message'], contains('boom'));
-      expect(args['detail'], isNotEmpty);
-      expect(args['data'], <String, dynamic>{'page': 'postError'});
-
-      await ohosPlatform.postError(error: ArgumentError('no stack'));
-      expect(calls.last.method, 'postError');
-      expect((calls.last.arguments as Map<dynamic, dynamic>)['detail'], isNotEmpty);
-      expect((calls.last.arguments as Map<dynamic, dynamic>).containsKey('data'), isFalse);
-    });
-
-    test('postCrashRelatedError forwards all required fields', () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      mockChannel(calls, null);
-
-      await ohosPlatform.postCrashRelatedError(message: 'related message', detail: 'at demo', type: 'RelatedError');
-
-      final Map<dynamic, dynamic> args = calls.single.arguments as Map<dynamic, dynamic>;
-      expect(calls.single.method, 'postCrashRelatedError');
-      expect(args['message'], 'related message');
-      expect(args['detail'], 'at demo');
-      expect(args['type'], 'RelatedError');
     });
   });
 
@@ -575,11 +377,10 @@ void main() {
       await unsupportedPlatform.putUserData(key: 'level', value: 'vip');
     });
 
-    test('postException and postError are no-ops without touching the channel', () async {
+    test('postException is a no-op without touching the channel', () async {
       failOnChannelCall();
 
       await unsupportedPlatform.postException(message: 'message', detail: 'detail');
-      await unsupportedPlatform.postError(error: StateError('message'));
     });
 
     test('testJavaCrash is a no-op without touching the channel', () async {
@@ -595,20 +396,8 @@ void main() {
       await unsupportedPlatform.updatePrivacyInfoAuthorized(authorized: true);
       await unsupportedPlatform.setCrashMonitorEnabled(isFreeze: false, enabled: true);
       await unsupportedPlatform.setPerfMonitorsEnabled(modules: <OhosPerfModule>[OhosPerfModule.jank], enabled: true);
-      unsupportedPlatform
-        ..setCrashListener((OhosCrashEvent event) {})
-        ..setFreezeListener(() {});
       await unsupportedPlatform.removeUserData(key: 'level');
       await unsupportedPlatform.clearUserData();
-      await unsupportedPlatform.setCustomFilePaths(paths: <String>['/tmp/a.log']);
-      await unsupportedPlatform.enterScene(sceneName: 'checkout');
-      await unsupportedPlatform.exitScene(sceneName: 'checkout');
-      await unsupportedPlatform.setDeleteFaultLogFileAfterUpload(shouldDelete: false);
-      await unsupportedPlatform.stopAllPerfMonitors();
-      await unsupportedPlatform.setCaseLabels(labels: <String>['22096']);
-      await unsupportedPlatform.postCrashRelatedError(message: 'm', detail: 'd', type: 'T');
-      unsupportedPlatform.setLogAdapter((String level, String tag, String message) {});
-      expect(await unsupportedPlatform.postLastExitReason(abilityName: 'EntryAbility'), isFalse);
     });
 
     test('runGuarded still runs the body', () {

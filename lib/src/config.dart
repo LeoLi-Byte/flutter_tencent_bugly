@@ -26,7 +26,7 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     required super.appId,
     this.packageName,
     this.deviceModel,
-    this.reportDelay = 0,
+    this.reportDelay,
     this.enableCatchAnrTrace = false,
     this.enableRecordAnrMainStack = true,
     this.enablePersonalInfoCollect = true,
@@ -41,8 +41,10 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
   /// 设备型号
   final String? deviceModel;
 
-  /// 初始化延迟间隔，单位为秒
-  final int reportDelay;
+  /// 启动后联网同步数据的延迟间隔，单位为毫秒。
+  ///
+  /// 为 null 时不修改 SDK 配置，保留默认值（启动 10 秒后联网同步）。
+  final int? reportDelay;
 
   /// 设置 ANR 时是否获取系统trace文件，默认关闭
   final bool enableCatchAnrTrace;
@@ -71,7 +73,7 @@ class FlutterTencentBuglyAndroidConfig extends FlutterTencentBuglyBaseConfig {
     ...super.toJson(),
     'packageName': ?packageName.value,
     'deviceModel': ?deviceModel.value,
-    'reportDelay': reportDelay,
+    'reportDelay': ?reportDelay,
     'enableCatchAnrTrace': enableCatchAnrTrace,
     'enableRecordAnrMainStack': enableRecordAnrMainStack,
     'enablePersonalInfoCollect': enablePersonalInfoCollect,
@@ -220,7 +222,6 @@ class FlutterTencentBuglyOHOSConfig extends FlutterTencentBuglyBaseConfig {
     this.privacyInfoAuthorized,
     this.enablePerfModules,
     this.appVersionMode,
-    this.sdkLogMode,
   });
 
   /// Bugly 专业版产品的 AppKey，鸿蒙端必填
@@ -260,10 +261,6 @@ class FlutterTencentBuglyOHOSConfig extends FlutterTencentBuglyBaseConfig {
   /// 为 null 时保留 SDK 默认值（Unknown）
   final OhosAppVersionMode? appVersionMode;
 
-  /// Bugly SDK 自身日志开关，映射原生 `BuglyBuilder.sdkLogMode`。
-  /// 适用于线上关闭 debugMode 但仍希望打印 Bugly SDK 日志的场景；为 null 时保留 SDK 默认值（关闭）
-  final bool? sdkLogMode;
-
   @override
   Map<String, dynamic> toJson() => <String, dynamic>{
     ...super.toJson(),
@@ -276,7 +273,6 @@ class FlutterTencentBuglyOHOSConfig extends FlutterTencentBuglyBaseConfig {
     'privacyInfoAuthorized': ?privacyInfoAuthorized,
     'enablePerfModules': ?enablePerfModules?.map((OhosPerfModule module) => module.key).toList(),
     'appVersionMode': ?appVersionMode?.key,
-    'sdkLogMode': ?sdkLogMode,
   };
 }
 
