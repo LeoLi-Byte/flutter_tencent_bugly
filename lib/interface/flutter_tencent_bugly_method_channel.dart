@@ -13,7 +13,7 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   bool _errorHandlersInstalled = false;
 
   /// 最近一次 [runGuarded] 的过滤配置。处理器只安装一次，但重复调用时应使用新配置。
-  _ExceptionFilter? _globalExceptionFilter;
+  late _ExceptionFilter _globalExceptionFilter;
 
   /// 安装前的 [FlutterError.onError]，用于链式调用而非覆盖。
   FlutterExceptionHandler? _previousOnError;
@@ -22,10 +22,7 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   bool Function(Object, StackTrace)? _previousPlatformOnError;
 
   @override
-  Future<String?> getPlatformVersion() async {
-    final String? version = await methodChannel.invokeMethod<String>('getPlatformVersion');
-    return version;
-  }
+  Future<String?> getPlatformVersion() async => methodChannel.invokeMethod<String>('getPlatformVersion');
 
   @override
   Future<bool> init({
@@ -128,26 +125,23 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
 
   @override
   Future<void> testCrash({required OhosCrashType type}) async {
-    if (!_isOHOS) return;
-    await _invoke('testCrash', <String, dynamic>{'type': type.key});
+    await _invokeOhos('testCrash', <String, dynamic>{'type': type.key});
   }
 
   @override
   Future<void> updatePrivacyInfoAuthorized({required bool authorized}) async {
-    if (!_isOHOS) return;
-    await _invoke('updatePrivacyInfoAuthorized', <String, dynamic>{'authorized': authorized});
+    await _invokeOhos('updatePrivacyInfoAuthorized', <String, dynamic>{'authorized': authorized});
   }
 
   @override
   Future<void> setCrashMonitorEnabled({required bool isFreeze, required bool enabled}) async {
-    if (!_isOHOS) return;
-    await _invoke('setCrashMonitorAble', <String, dynamic>{'isFreeze': isFreeze, 'isAble': enabled});
+    await _invokeOhos('setCrashMonitorAble', <String, dynamic>{'isFreeze': isFreeze, 'isAble': enabled});
   }
 
   @override
   Future<void> setPerfMonitorsEnabled({required List<OhosPerfModule> modules, required bool enabled}) async {
-    if (!_isOHOS || modules.isEmpty) return;
-    await _invoke('setPerfMonitorsAble', <String, dynamic>{
+    if (modules.isEmpty) return;
+    await _invokeOhos('setPerfMonitorsAble', <String, dynamic>{
       'modules': modules.map((OhosPerfModule module) => module.key).toList(),
       'isAble': enabled,
     });
@@ -155,20 +149,25 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
 
   @override
   Future<void> removeUserData({required String key}) async {
-    if (!_isOHOS || key.isBlank) return;
-    await _invoke('removeUserData', <String, dynamic>{'key': key});
+    if (key.isBlank) return;
+    await _invokeOhos('removeUserData', <String, dynamic>{'key': key});
   }
 
   @override
   Future<void> clearUserData() async {
-    if (!_isOHOS) return;
-    await _invoke('clearUserData');
+    await _invokeOhos('clearUserData');
   }
 
   /// 统一的通道调用入口：不支持的平台直接跳过，不再向原生侧发消息。
   Future<void> _invoke(String method, [Map<String, dynamic>? arguments]) async {
     if (!_isSupportPlatform) return;
     await methodChannel.invokeMethod<void>(method, arguments);
+  }
+
+  /// 仅在 HarmonyOS 上调用对应通道，其他平台直接完成。
+  Future<void> _invokeOhos(String method, [Map<String, dynamic>? arguments]) {
+    if (!_isOHOS) return Future<void>.value();
+    return _invoke(method, arguments);
   }
 
   @override
@@ -205,14 +204,14 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
     /// previously registered handler instead of replacing it.
     _previousOnError = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
-      _handleException(details, _globalExceptionFilter ?? filter);
+      _handleException(details, _globalExceptionFilter);
     };
 
     /// Capture errors that escape the [Zone] and reach the root isolate,
     /// e.g. errors thrown from native platform channel callbacks.
     _previousPlatformOnError = PlatformDispatcher.instance.onError;
     PlatformDispatcher.instance.onError = (Object error, StackTrace stackTrace) {
-      _handleException(FlutterErrorDetails(exception: error, stack: stackTrace), _globalExceptionFilter ?? filter);
+      _handleException(FlutterErrorDetails(exception: error, stack: stackTrace), _globalExceptionFilter);
       return _previousPlatformOnError?.call(error, stackTrace) ?? true;
     };
   }

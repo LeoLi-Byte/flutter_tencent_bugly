@@ -343,16 +343,7 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
 
   /// 将 Dart 传入的模块 key 列表转为原生模块名列表，AllModules 哨兵映射为原生 AllModules 数组
   private resolvePerfModules(modules: Array<string>): Array<string> {
-    if (modules.includes(ALL_MODULES_SENTINEL)) {
-      return ModuleName.AllModules;
-    }
-    const resolved: string[] = [];
-    for (const module of modules) {
-      if (module !== ALL_MODULES_SENTINEL) {
-        resolved.push(module);
-      }
-    }
-    return resolved;
+    return modules.includes(ALL_MODULES_SENTINEL) ? ModuleName.AllModules : modules;
   }
 
   /// 读取字符串参数，参数缺失或为空白时返回 undefined
@@ -374,21 +365,17 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
 
   /// key 存在且为 boolean 时执行 apply，缺失或类型不符时跳过（保留 SDK 默认值）
   private ifBoolean(call: MethodCall, key: string, apply: (value: boolean) => void): void {
-    if (call.hasArgument(key)) {
-      const value = call.argument(key) as boolean;
-      if (typeof value === 'boolean') {
-        apply(value);
-      }
+    const value = call.argument(key) as boolean;
+    if (typeof value === 'boolean') {
+      apply(value);
     }
   }
 
   /// key 存在且为 number 时执行 apply，缺失或类型不符时跳过（保留 SDK 默认值）
   private ifNumber(call: MethodCall, key: string, apply: (value: number) => void): void {
-    if (call.hasArgument(key)) {
-      const value = call.argument(key) as number;
-      if (typeof value === 'number') {
-        apply(value);
-      }
+    const value = call.argument(key) as number;
+    if (typeof value === 'number') {
+      apply(value);
     }
   }
 }

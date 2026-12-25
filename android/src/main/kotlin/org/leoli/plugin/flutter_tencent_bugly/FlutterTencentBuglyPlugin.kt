@@ -56,7 +56,7 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
      */
     private fun init(call: MethodCall, result: Result) {
         val appId = call.argument<String>("appId")
-        if (appId.isNullOrEmpty()) {
+        if (appId.isNullOrBlank()) {
             result.success(false)
             return
         }
@@ -187,7 +187,7 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
     private fun putUserData(call: MethodCall, result: Result) {
         val key = call.argument<String>("key")
         val value = call.argument<String>("value")
-        if (!key.isNullOrEmpty() && !value.isNullOrEmpty()) {
+        if (!key.isNullOrBlank() && !value.isNullOrBlank()) {
             CrashReport.putUserData(applicationContext, key, value)
         }
         result.success(true)
