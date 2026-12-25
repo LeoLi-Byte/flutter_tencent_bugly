@@ -6,34 +6,36 @@
 Language: [中文](README-ZH.md) | English
 
 > A lightweight Flutter plugin wrapping [Tencent Bugly](https://bugly.qq.com/v2/index), providing
-> **Dart exception capture, native crash / ANR / block monitoring and operational data analysis**,
-> with the full native API surface exposed through a simple static Dart API and data reported to
-> the Bugly console.
+> Dart exception capture, native crash / ANR / block monitoring, user and device metadata, and
+> operational data analysis. It supports Android, iOS and HarmonyOS/OpenHarmony through a focused
+> static Dart API.
 
-It covers both native and Dart-side errors: Bugly's native crash / ANR / block monitoring is
-initialized per platform, while `runGuarded` captures Flutter framework exceptions
-(`FlutterError.onError`) and uncaught asynchronous exceptions (`runZonedGuarded`) from the Dart
-side and reports them to Bugly — no extra wiring required.
+It covers both native and Dart-side errors. Native monitoring is initialized per platform, while
+`runGuarded` captures Flutter framework exceptions and uncaught asynchronous exceptions from the
+Dart side and reports them through `postException`.
 
 ## Getting started
 
-### Version constraints
+### Requirements
 
-```yaml
-  sdk: ^3.11.0
-  flutter: ">=3.41.0"
-```
+- Dart `^3.11.0`, Flutter `>=3.41.0`.
+- Android `minSdk 24` or newer.
+- iOS 15.0 or newer.
+- HarmonyOS/OpenHarmony requires the OHOS Flutter SDK and uses the Bugly Professional HarmonyOS
+  SDK (`bugly` `^0.7.2`). Since Bugly 0.7.1, the HarmonyOS compile API has been raised to 22, so
+  host projects must compile with API 22 or newer (`compileSdkVersion` 22+).
 
-### Step 1: Create products and get your App IDs
+### Step 1: Create products and get credentials
 
-1. Sign in to the [Bugly console](https://bugly.qq.com/v2/index) and create a product for each
-   platform (one for Android, one for iOS — each gets its own App ID).
-2. Open the product you just created, go to **更多 → 产品设置** in the upper right corner, and
-   record the **App ID** for the initialization below.
+1. For Android and iOS, create products in the [Bugly console](https://bugly.qq.com/v2/index) and
+   record each platform's **App ID**. The Android and iOS open-source Bugly SDKs require only an
+   App ID; they do not require an AppKey.
+2. For HarmonyOS, create a product in the
+   [Bugly Professional console](https://bugly.tds.qq.com) and obtain its **App ID** and **AppKey**.
+   HarmonyOS initialization also requires a non-blank `config.deviceId`.
 
-> This plugin wraps the open-source Bugly (the `crashreport` SDK): **only an App ID is needed** —
-> no AppKey, and no traffic package to purchase. Those belong to Bugly Pro (`bugly_pro_flutter`),
-> a different, paid offering; don't confuse the two.
+> Bugly Professional (`bugly_pro_flutter` / the HarmonyOS SDK) is a different offering from the
+> Android/iOS open-source `crashreport` SDK. Use the credentials from the matching console.
 
 ### Step 2: Add the dependency
 
@@ -46,50 +48,99 @@ dependencies:
 import 'package:flutter_tencent_bugly/flutter_tencent_bugly.dart';
 ```
 
-### Step 3: Initialize and guard the app (recommended)
+### Step 3: Initialize and guard the app
 
-In `main()`, wrap the entire app with `FlutterTencentBugly.runGuarded` so that Flutter framework
-exceptions and unhandled async exceptions are captured and reported automatically, then initialize
-Bugly inside it. See [example/lib/main.dart](example/lib/main.dart) for the complete example.
+Call `init` after the privacy authorization required by your app and platform. Only the config for
+the current platform is merged into the native initialization request; the other platform configs
+are ignored.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_tencent_bugly/flutter_tencent_bugly.dart';
+
+void main() {
+  FlutterTencentBugly.runGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+
+    await FlutterTencentBugly.init(
+      config: const FlutterTencentBuglyConfig(
+        channel: 'production',
+        deviceId: 'business-device-id', // Required for HarmonyOS.
+      ),
+      android: const FlutterTencentBuglyAndroidConfig(
+        appId: 'YOUR_ANDROID_APP_ID',
+      ),
+      ios: const FlutterTencentBuglyIOSConfig(
+        appId: 'YOUR_IOS_APP_ID',
+      ),
+      ohos: const FlutterTencentBuglyOHOSConfig(
+        appId: 'YOUR_OHOS_APP_ID',
+        appKey: 'YOUR_OHOS_APP_KEY',
+      ),
+    );
+
+    runApp(const MyApp()); // Replace MyApp with your application widget.
+  });
+}
+```
+
+In debug mode on a supported platform, the Dart layer asserts that the current platform's config
+is present. Native initialization also validates required IDs and returns `false` when they are
+missing or invalid, or when HarmonyOS initialization fails.
 
 ### Step 4: Verify the integration
 
-Trigger a test exception — report one with `FlutterTencentBugly.postException`, or simply throw a
-Dart exception (captured automatically by `runGuarded`) — then check the **错误分析** in the
-Bugly console a moment later to confirm the report arrived.
+Call `FlutterTencentBugly.postException` with a test exception, or trigger a native test crash on a
+debug build, then check the Bugly console after the report is uploaded.
+
+`runGuarded` does **not** automatically report Dart exceptions in debug mode by default. Set
+`reportInDebugMode: true` while testing automatic capture, or verify on a release/profile build.
+Direct calls to `postException` are not gated by that debug setting. See
+[example/lib/main.dart](example/lib/main.dart) for a complete example.
 
 ## Usage
 
 ### User and device metadata
 
-Attach identity and device information to subsequent crash reports:
-
 ```dart
 await FlutterTencentBugly.setUserId('user_001');
 await FlutterTencentBugly.setUserTag(9527);
 await FlutterTencentBugly.setDeviceID('device-id');
+
+// Android and HarmonyOS only; no-op on iOS.
+await FlutterTencentBugly.setDeviceModel('Pixel 8');
+
+// Android and iOS only at runtime. HarmonyOS version is set through init config.
 await FlutterTencentBugly.setVersion('1.0.0');
 
-// Android-only; these are no-ops on other platforms.
-await FlutterTencentBugly.setDeviceModel('Pixel 8');
-await FlutterTencentBugly.setChannel('play_store'); // on iOS, set the channel in init config instead
+// Android-only runtime setters. On iOS/HarmonyOS, set channel in the common init config.
+await FlutterTencentBugly.setChannel('play_store');
 await FlutterTencentBugly.setPackageName('com.example.demo');
 ```
 
+On HarmonyOS, `setUserTag` maps the integer to a string case label through
+`Bugly.setCaseLabel([tag.toString()])`. The label must be approved in advance in the Bugly console,
+and calling it replaces the current case-label set.
+
 ### Custom key-value data
 
-Custom data is attached to crash reports when a crash occurs:
+`putUserData` is available on Android, iOS and HarmonyOS:
 
 ```dart
 await FlutterTencentBugly.putUserData(key: 'level', value: 'vip');
 ```
 
-> At most 50 key-value pairs (extras are dropped). Keys are truncated to 50 bytes and values to
-> 200 bytes.
+HarmonyOS additionally supports removing or clearing data:
+
+```dart
+await FlutterTencentBugly.removeUserData(key: 'level');
+await FlutterTencentBugly.clearUserData();
+```
+
+On Android/iOS, at most 50 key-value pairs are retained. Keys are truncated to 50 bytes and values to
+200 bytes. Blank keys and values are ignored by the Dart layer.
 
 ### Report exceptions manually
-
-Caught business exceptions can be reported explicitly:
 
 ```dart
 try {
@@ -99,98 +150,121 @@ try {
     message: e,
     detail: stack,
     type: e.runtimeType,
-    extra: <String, dynamic>{'page': 'demo', 'action': 'postCaughtException'},
+    extra: <String, dynamic>{
+      'page': 'demo',
+      'action': 'postCaughtException',
+    },
+    // HarmonyOS only: save locally first and report on the next launch.
+    storeFirst: false,
   );
 }
 ```
 
-### Custom logs
+`storeFirst` is ignored outside HarmonyOS. Use it for crash scenarios where the process may be
+killed before an immediate upload finishes.
 
-Logs printed through the plugin are uploaded to Bugly together with crash reports:
+### HarmonyOS monitoring controls
 
 ```dart
-await FlutterTencentBugly.log(
-  tag: 'BuglyDemo',
-  message: 'an INFO level log',
-  level: LogLevel.INFO,
+await FlutterTencentBugly.updatePrivacyInfoAuthorized(authorized: true);
+
+// isFreeze: true controls Freeze monitoring; false controls JS/C++ crash monitoring.
+await FlutterTencentBugly.setCrashMonitorEnabled(
+  isFreeze: false,
+  enabled: true,
+);
+
+await FlutterTencentBugly.setPerfMonitorsEnabled(
+  modules: <OhosPerfModule>[
+    OhosPerfModule.jank,
+    OhosPerfModule.memoryMetric,
+  ],
+  enabled: true,
 );
 ```
 
-> - **Android**: set `isLogUpload` to `true` in `FlutterTencentBuglyAndroidConfig` for logs to be
->   uploaded to the Bugly server.
-> - **iOS**: controlled by `reportLogLevel` in `FlutterTencentBuglyIOSConfig` — the default
->   `BuglyLogLevelSilent (0)` disables log recording; set e.g. `BuglyLogLevelWarn (2)` to upload
->   Warn / Error logs on crash.
+Performance modules also require sampling rates configured in the Bugly console before they
+collect and upload data.
+
+`testCrash` supports `OhosCrashType.js`, `.cpp` and `.appFreeze`. An AppFreeze test may require
+swiping the screen for the system to classify the freeze. These test-crash APIs terminate or
+destabilize the app and should only be used in development.
 
 ## Parameters
 
 ### Methods
 
-| Name             | Signature                                                                                                                            | Description                                                                                                                                             |
-|------------------|--------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `init`           | `({FlutterTencentBuglyConfig? config, FlutterTencentBuglyAndroidConfig? android, FlutterTencentBuglyIOSConfig? ios}) → Future<bool>` | Initializes Bugly. A platform is only initialized when its config is passed.                                                                            |
-| `setUserId`      | `(String value)`                                                                                                                     | Sets the user ID.                                                                                                                                       |
-| `setUserTag`     | `(int value)`                                                                                                                        | Sets the user tag.                                                                                                                                      |
-| `setDeviceID`    | `(String value)`                                                                                                                     | Sets the device ID.                                                                                                                                     |
-| `setDeviceModel` | `(String value)`                                                                                                                     | Sets the device model. **Android only.**                                                                                                                |
-| `setChannel`     | `(String value)`                                                                                                                     | Sets the channel. **Android only** — on iOS, configure it via `FlutterTencentBuglyConfig.channel` at init.                                              |
-| `setVersion`     | `(String value)`                                                                                                                     | Sets the app version.                                                                                                                                   |
-| `setPackageName` | `(String value)`                                                                                                                     | Sets the package name. **Android only.**                                                                                                                |
-| `putUserData`    | `({required String key, required String value})`                                                                                     | Sets custom key-value data, uploaded with crash reports.                                                                                                |
-| `postException`  | `({required dynamic message, required dynamic detail, dynamic type, Map<String, dynamic>? extra})`                                   | Reports a custom exception.                                                                                                                             |
-| `log`            | `({required String tag, required String message, LogLevel level = LogLevel.INFO})`                                                   | Prints a Bugly log, uploaded with crash reports.                                                                                                        |
-| `testJavaCrash`  | `() → Future<void>`                                                                                                                  | Triggers a native Java crash to verify the crash-reporting pipeline. **Android only.** The app terminates immediately; debug use only.                  |
-| `runGuarded`     | `<T>(ValueGetter<T> body, {FlutterExceptionHandler? onException, String? filterPattern, bool reportInDebugMode = false})`            | Equivalent to `runZonedGuarded`: runs `body` while capturing and reporting framework and async exceptions. Pure Dart; never crosses the method channel. |
+| Name                          | Signature                                                                                                                                                                 | Platform / description                                                                                                       |
+|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| `getPlatformVersion`          | `() → Future<String?>`                                                                                                                                                    | All supported platforms. Diagnostic/template API; called on a `FlutterTencentBugly` instance.                                |
+| `init`                        | `({FlutterTencentBuglyConfig? config, FlutterTencentBuglyAndroidConfig? android, FlutterTencentBuglyIOSConfig? ios, FlutterTencentBuglyOHOSConfig? ohos}) → Future<bool>` | Initializes the current platform using its corresponding config.                                                             |
+| `setUserId`                   | `(String value) → Future<void>`                                                                                                                                           | Android, iOS, HarmonyOS.                                                                                                     |
+| `setUserTag`                  | `(int value) → Future<void>`                                                                                                                                              | Android, iOS, HarmonyOS. Values `<= 0` are ignored; see the HarmonyOS case-label behavior above.                             |
+| `setDeviceID`                 | `(String value) → Future<void>`                                                                                                                                           | Android, iOS, HarmonyOS.                                                                                                     |
+| `setDeviceModel`              | `(String value) → Future<void>`                                                                                                                                           | Android and HarmonyOS only.                                                                                                  |
+| `setChannel`                  | `(String value) → Future<void>`                                                                                                                                           | Android runtime setter only. Use common `channel` during initialization on iOS/HarmonyOS.                                    |
+| `setVersion`                  | `(String value) → Future<void>`                                                                                                                                           | Android and iOS only. HarmonyOS uses common `version` at initialization.                                                     |
+| `setPackageName`              | `(String value) → Future<void>`                                                                                                                                           | Android only.                                                                                                                |
+| `putUserData`                 | `({required String key, required String value}) → Future<void>`                                                                                                           | Android, iOS and HarmonyOS.                                                                                                  |
+| `removeUserData`              | `({required String key}) → Future<void>`                                                                                                                                  | HarmonyOS only. Blank keys are ignored.                                                                                      |
+| `clearUserData`               | `() → Future<void>`                                                                                                                                                       | HarmonyOS only.                                                                                                              |
+| `postException`               | `({required dynamic message, required dynamic detail, dynamic type, Map<String, dynamic>? extra, bool storeFirst = false}) → Future<void>`                                | Reports a caught/custom exception on all supported platforms. `storeFirst` is HarmonyOS-only.                                |
+| `testJavaCrash`               | `() → Future<void>`                                                                                                                                                       | Android only; immediately terminates the app. Debug use only.                                                                |
+| `testCrash`                   | `({required OhosCrashType type}) → Future<void>`                                                                                                                          | HarmonyOS only; simulates a JS, C++ or AppFreeze event.                                                                      |
+| `updatePrivacyInfoAuthorized` | `({required bool authorized}) → Future<void>`                                                                                                                             | HarmonyOS only; updates privacy authorization after initialization.                                                          |
+| `setCrashMonitorEnabled`      | `({required bool isFreeze, required bool enabled}) → Future<void>`                                                                                                        | HarmonyOS only; enables/disables Crash or Freeze monitoring.                                                                 |
+| `setPerfMonitorsEnabled`      | `({required List<OhosPerfModule> modules, required bool enabled}) → Future<void>`                                                                                         | HarmonyOS only; empty module lists are ignored.                                                                              |
+| `runGuarded`                  | `<T>(ValueGetter<T> body, {FlutterExceptionHandler? onException, String? filterPattern, bool reportInDebugMode = false}) → void`                                          | Runs `body` in `runZonedGuarded` and installs Flutter/Platform error handlers. On unsupported platforms it only runs `body`. |
+
+Methods marked platform-specific are no-ops on other supported platforms and do not invoke the
+method channel.
 
 ### `FlutterTencentBuglyConfig` (common)
 
-| Name                  | Type      | Default       | Description                        |
-|-----------------------|-----------|---------------|------------------------------------|
-| `isDebugMode`         | `bool`    | `kDebugMode`  | SDK debug information switch.      |
-| `isDevelopmentDevice` | `bool`    | `false`       | Marks the device as a dev device.  |
-| `channel`             | `String?` | `null`        | Channel.                           |
-| `version`             | `String?` | `null`        | App version.                       |
-| `deviceId`            | `String?` | `null`        | Unique device identifier.          |
+| Name                  | Type      | Default      | Description                                                                              |
+|-----------------------|-----------|--------------|------------------------------------------------------------------------------------------|
+| `isDebugMode`         | `bool`    | `kDebugMode` | Enables SDK debug logging where supported.                                               |
+| `isDevelopmentDevice` | `bool`    | `false`      | Marks a development device. Android and iOS only.                                        |
+| `channel`             | `String?` | `null`       | Channel name. Blank values are omitted.                                                  |
+| `version`             | `String?` | `null`       | App version. Blank values are omitted; this is the HarmonyOS version configuration path. |
+| `deviceId`            | `String?` | `null`       | Business device identifier. Recommended on Android/iOS and **required on HarmonyOS**.    |
 
 ### `FlutterTencentBuglyAndroidConfig`
 
-| Name                          | Type      | Default  | Description                                                                                                     |
-|-------------------------------|-----------|----------|-----------------------------------------------------------------------------------------------------------------|
-| `appId`                       | `String`  | required | The App ID registered on the Bugly console.                                                                     |
-| `packageName`                 | `String?` | `null`   | Package name.                                                                                                   |
-| `deviceModel`                 | `String?` | `null`   | Device model.                                                                                                   |
-| `reportDelay`                 | `int`     | `0`      | Init delay interval, in seconds.                                                                                |
-| `enableCatchAnrTrace`         | `bool`    | `false`  | Whether to capture the system trace file on ANR.                                                                |
-| `enableRecordAnrMainStack`    | `bool`    | `true`   | Whether to record the main-thread stack during ANR.                                                             |
-| `isLogUpload`                 | `bool`    | `true`   | Whether to upload custom logs to Bugly.                                                                         |
-| `enablePersonalInfoCollect`   | `bool`    | `true`   | Whether to collect personal info such as device model and OS version; disabled fields are filled with "unknow". |
-| `enableAnrProcessInfoCollect` | `bool`    | `true`   | Whether to collect app process state during ANR detection; disabling affects ANR accuracy.                      |
-| `enableAllThreadStackOnCrash` | `bool`    | `true`   | Whether to capture all thread stacks on crash.                                                                  |
-| `enableAllThreadStackOnAnr`   | `bool`    | `true`   | Whether to capture all thread stacks on ANR.                                                                    |
-| `logCacheSize`                | `int?`    | `null`   | BuglyLog in-memory cache size in bytes (0–30K); null keeps the SDK default (10K).                               |
+| Name                          | Type      | Default  | Description                                                                                                                         |
+|-------------------------------|-----------|----------|-------------------------------------------------------------------------------------------------------------------------------------|
+| `appId`                       | `String`  | required | App ID from the Bugly console.                                                                                                      |
+| `packageName`                 | `String?` | `null`   | Package name.                                                                                                                       |
+| `deviceModel`                 | `String?` | `null`   | Device model.                                                                                                                       |
+| `reportDelay`                 | `int?`    | `null`   | Startup network-sync delay in milliseconds; `null` keeps the SDK default (10 seconds after launch).                                 |
+| `enableCatchAnrTrace`         | `bool`    | `false`  | Whether to capture the system trace file on ANR.                                                                                    |
+| `enableRecordAnrMainStack`    | `bool`    | `true`   | Whether to record the main-thread stack during ANR.                                                                                 |
+| `enablePersonalInfoCollect`   | `bool`    | `true`   | Whether to collect personal information such as device model and OS version; disabled fields use `unknow`. Requires Bugly 4.1.9.7+. |
+| `enableAnrProcessInfoCollect` | `bool`    | `true`   | Whether to collect app process state during ANR detection; disabling affects ANR accuracy. Requires Bugly 4.1.9.7+.                 |
+| `enableAllThreadStackOnCrash` | `bool`    | `true`   | Whether to capture all thread stacks on crash.                                                                                      |
+| `enableAllThreadStackOnAnr`   | `bool`    | `true`   | Whether to capture all thread stacks on ANR.                                                                                        |
 
 ### `FlutterTencentBuglyIOSConfig`
 
-| Name                                   | Type     | Default  | Description                                                                                             |
-|----------------------------------------|----------|----------|---------------------------------------------------------------------------------------------------------|
-| `appId`                                | `String` | required | The App ID registered on the Bugly console.                                                             |
-| `blockMonitorEnable`                   | `bool`   | `true`   | Block (UI hang) monitoring switch.                                                                      |
-| `blockMonitorTimeout`                  | `int`    | `3`      | Block detection threshold, in seconds.                                                                  |
-| `symbolicateInProcessEnable`           | `bool`   | `true`   | In-process symbolication switch.                                                                        |
-| `unexpectedTerminatingDetectionEnable` | `bool`   | `true`   | Abnormal-termination event recording switch.                                                            |
-| `viewControllerTrackingEnable`         | `bool`   | `true`   | View controller tracking switch.                                                                        |
-| `reportLogLevel`                       | `int`    | `0`      | Controls custom log reporting (`BuglyLogLevel`): 0 Silent, 1 Error, 2 Warn, 3 Info, 4 Debug, 5 Verbose. |
+| Name                                   | Type     | Default  | Description                                  |
+|----------------------------------------|----------|----------|----------------------------------------------|
+| `appId`                                | `String` | required | App ID from the Bugly console.               |
+| `blockMonitorEnable`                   | `bool`   | `true`   | Block/UI-hang monitoring switch.             |
+| `blockMonitorTimeout`                  | `int`    | `3`      | Block detection threshold in seconds.        |
+| `symbolicateInProcessEnable`           | `bool`   | `true`   | In-process symbolication switch.             |
+| `unexpectedTerminatingDetectionEnable` | `bool`   | `true`   | Abnormal-termination event recording switch. |
+| `viewControllerTrackingEnable`         | `bool`   | `true`   | View-controller tracking switch.             |
 
-#### Personal info collection switches (privacy)
+#### Personal information collection switches (privacy)
 
-All fields below are nullable; `null` (the default) means the native API is not called and the SDK
-default (everything collected) is kept. `enableAllPersonalInfoCollection` is the master switch:
-natively the master switch is applied first, then each individual switch, so a non-null individual
-value overrides the master. All switches only take effect before SDK initialization.
+All fields below are nullable. `null` means the native API is not called and the SDK default
+(collection enabled) is preserved. `enableAllPersonalInfoCollection` is the master switch: it is
+applied first, followed by individual switches, so a non-null individual value overrides the
+master. These settings only take effect before SDK initialization.
 
 | Name                              | Type    | Default | Description                                                  |
 |-----------------------------------|---------|---------|--------------------------------------------------------------|
-| `enableAllPersonalInfoCollection` | `bool?` | `null`  | Master switch for all personal-info collection.              |
+| `enableAllPersonalInfoCollection` | `bool?` | `null`  | Master switch for all personal-information collection.       |
 | `enableSystemVersion`             | `bool?` | `null`  | Whether to collect the OS version.                           |
 | `enableSystemVersionCode`         | `bool?` | `null`  | Whether to collect the OS internal build version.            |
 | `enableDeviceModel`               | `bool?` | `null`  | Whether to collect the device model.                         |
@@ -202,32 +276,55 @@ value overrides the master. All switches only take effect before SDK initializat
 | `enableJailbreakStatus`           | `bool?` | `null`  | Whether to collect jailbreak status.                         |
 | `enableCountryCode`               | `bool?` | `null`  | Whether to collect the region code.                          |
 
-#### Other behavior options
+#### Other iOS behavior options
 
-All fields below are nullable; `null` (the default) keeps the SDK default.
+All fields below are nullable; `null` preserves the SDK default.
 
-| Name                         | Type            | Default | Description                                                                 |
-|------------------------------|-----------------|---------|-----------------------------------------------------------------------------|
-| `excludeModuleFilter`        | `List<String>?` | `null`  | Crash reports whose stack module name matches any keyword are not uploaded. |
-| `consoleLogEnable`           | `bool?`         | `null`  | Console-log upload switch (enabled by default in the SDK).                  |
-| `cppNewOptEnable`            | `bool?`         | `null`  | New C++ exception capture switch (enabled by default in the SDK).           |
-| `crashAbortTimeout`          | `int?`          | `null`  | Crash-exit timeout in seconds (SDK default 5); `0` disables auto-abort.     |
-| `crashServerUrl`             | `String?`       | `null`  | Custom network / crash-report server URL.                                   |
-| `customizedBundleIdentifier` | `String?`       | `null`  | Custom bundle identifier for console aggregation.                           |
+| Name                         | Type            | Default | Description                                                                  |
+|------------------------------|-----------------|---------|------------------------------------------------------------------------------|
+| `excludeModuleFilter`        | `List<String>?` | `null`  | Crash reports whose stack module name contains any keyword are not uploaded. |
+| `cppNewOptEnable`            | `bool?`         | `null`  | New C++ exception capture switch (enabled by default in the SDK).            |
+| `crashAbortTimeout`          | `int?`          | `null`  | Crash-exit timeout in seconds (SDK default 5); `0` disables auto-abort.      |
+| `crashServerUrl`             | `String?`       | `null`  | Custom crash-report server URL.                                              |
+| `customizedBundleIdentifier` | `String?`       | `null`  | Custom bundle identifier for console aggregation.                            |
 
-### `LogLevel`
+### `FlutterTencentBuglyOHOSConfig`
 
-`ERROR (1)`, `WARN (2)`, `INFO (3)`, `DEBUG (4)`, `VERBOSE (5)` — the `key` ints map to Bugly's
-native log-level constants on both platforms.
+| Name                    | Type                    | Default  | Description                                                                                                                 |
+|-------------------------|-------------------------|----------|-----------------------------------------------------------------------------------------------------------------------------|
+| `appId`                 | `String`                | required | Bugly Professional HarmonyOS App ID.                                                                                        |
+| `appKey`                | `String`                | required | Bugly Professional HarmonyOS AppKey.                                                                                        |
+| `initDelay`             | `int`                   | `0`      | Initialization delay in milliseconds.                                                                                       |
+| `enableJsCrashProtect`  | `bool`                  | `false`  | Whether an uncaught JS exception should not terminate the process.                                                          |
+| `buildNum`              | `String?`               | `null`   | Build number.                                                                                                               |
+| `userId`                | `String?`               | `null`   | Initial user ID; can be updated later with `setUserId`.                                                                     |
+| `deviceModel`           | `String?`               | `null`   | Initial device model; can be updated later with `setDeviceModel`.                                                           |
+| `privacyInfoAuthorized` | `bool?`                 | `null`   | Sets privacy authorization before initialization. `null` leaves the SDK default unchanged; the SDK default is unauthorized. |
+| `enablePerfModules`     | `List<OhosPerfModule>?` | `null`   | Performance modules to enable at initialization. `null` or an empty list enables none.                                      |
+| `appVersionMode`        | `OhosAppVersionMode?`   | `null`   | App build type used for console configuration delivery; `null` preserves the SDK default (`unknown`).                       |
+
+The common `channel`, `version`, `deviceId` and `isDebugMode` fields are also used by HarmonyOS;
+`isDevelopmentDevice` is not used there.
+
+#### HarmonyOS enums
+
+- `OhosCrashType`: `js`, `cpp`, `appFreeze`.
+- `OhosPerfModule`: `jank`, `scrollJank`, `jankMetric`, `memoryMetric`, `resourceLeak`,
+  `allModules`. `allModules` enables all performance modules and takes precedence over the other
+  entries.
+- `OhosAppVersionMode`: `unknown`, `debug`, `gray`, `release`.
 
 ## Notes
 
-- **Blank arguments are ignored**: calls with a blank string argument have no effect.
-- **Exception categories differ per platform**: exceptions reported from Dart are filed under
-  Bugly's Flutter-exception category, whose value differs between Android and iOS — filter the
-  console accordingly.
-- **Example app**: run [example/lib/main.dart](example/lib/main.dart) to exercise the full
-  API — metadata setters, all log levels, and every kind of exception reporting.
+- Blank optional string arguments are ignored; required initialization IDs are validated by the
+  native SDK wrappers. Non-positive user tags are ignored.
+- Dart-reported exceptions use Bugly's Flutter-exception category, whose numeric category differs
+  by platform. Filter the console accordingly.
+- `runGuarded` installs global error handlers once per method-channel implementation instance and
+  chains the previous platform dispatcher handler. A supplied `onException` is used instead of the
+  previous Flutter error handler for the Flutter error path.
+- Crash delivery should be verified on a real device together with the Bugly console; passing
+  static analysis or a build does not prove that reports are uploaded.
 
-> If you like my project, please click "Star" in the upper right corner of the project. Your
-> support is my biggest encouragement! ^_^
+> If you like this project, please click **Star** in the upper-right corner. Your support is greatly
+> appreciated! ^_^
