@@ -1,5 +1,5 @@
 group = "org.leoli.plugin.flutter_tencent_bugly"
-version = "1.0-SNAPSHOT"
+version = "1.1.0"
 
 buildscript {
     val kotlinVersion = "2.2.20"

@@ -1,6 +1,6 @@
 {
   "name": "flutter_tencent_bugly",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Tencent Bugly plugin for Flutter, supporting exception capture and operational data analysis on HarmonyOS.",
   "main": "index.ets",
   "author": "",
