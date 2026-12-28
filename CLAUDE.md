@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Android Java crash and HarmonyOS crash-type test entries;
 - HarmonyOS privacy authorization, crash/freeze monitoring and performance-module switches;
 - `runGuarded` for Dart-side global exception capture;
-- `getPlatformVersion`, which is retained as a small template/diagnostic API.
+- `getPlatformVersion`, retained as a small template/diagnostic API.
 
 ### Platform requirements
 
@@ -50,9 +50,6 @@ flutter test test/flutter_tencent_bugly_method_channel_test.dart \
 # Android native unit tests (Kotlin, JUnit5 + Mockito):
 (cd example/android && ./gradlew :flutter_tencent_bugly:testDebugUnitTest)
 
-# Integration test (needs a running device/simulator):
-(cd example && flutter test integration_test/plugin_integration_test.dart)
-
 # Run the example app:
 (cd example && flutter run)
 
@@ -79,7 +76,7 @@ xcrun --sdk iphonesimulator swiftc -typecheck \
 
 Standard Flutter plugin layered architecture; every new plugin capability must touch each relevant layer:
 
-1. **Public Dart API** — `lib/interface/flutter_tencent_bugly.dart`: `FlutterTencentBugly` exposes mostly **static** methods delegating to the platform interface. `getPlatformVersion` is currently an instance method for historical/template reasons. The file uses `part` / `part of` for the three files in `lib/interface/`; preserve this pattern (no direct imports between the parts).
+1. **Public Dart API** — `lib/interface/flutter_tencent_bugly.dart`: `FlutterTencentBugly` exposes mostly **static** methods delegating to the platform interface. `getPlatformVersion` remains an instance method for historical/template reasons. The file uses `part` / `part of` for the three files in `lib/interface/`; preserve this pattern (no direct imports between the parts).
 2. **Platform interface** — `lib/interface/flutter_tencent_bugly_platform_interface.dart`: abstract `FlutterTencentBuglyPlatform` extending `PlatformInterface` with token verification. New methods must be added here (throwing `UnimplementedError`) before implementation. Doc comments live here as `{@template}` blocks referenced from the public API via `{@macro}`.
 3. **Method channel implementation** — `lib/interface/flutter_tencent_bugly_method_channel.dart`: `MethodChannelFlutterTencentBugly`, channel name `flutter_tencent_bugly`. Setter calls drop blank strings, and non-positive tags are ignored; native sides re-validate rather than trusting the channel. Setter/report/test calls funnel through private `_invoke(method, [arguments])`, which centralizes the supported-platform guard; `init`, `getPlatformVersion` and `runGuarded` have separate paths.
 4. **Android** — `android/src/main/kotlin/org/leoli/plugin/flutter_tencent_bugly/FlutterTencentBuglyPlugin.kt`: `FlutterPlugin` + `MethodCallHandler` with a `when` on `call.method`.
@@ -123,7 +120,7 @@ The public Bugly docs lag the shipped SDKs in places; bundled artifacts are the 
 
 - Tests simulating another platform must construct a **new** `MethodChannelFlutterTencentBugly` after changing `debugDefaultTargetPlatformOverride`; platform identity is captured in `final` fields at construction. Reset the override in `tearDown`.
 - HarmonyOS detection uses `dart:io` `Platform.operatingSystem == 'ohos'` plus the visible-for-testing `MethodChannelFlutterTencentBugly.ohosPlatformOverride`; `debugDefaultTargetPlatformOverride` cannot simulate HarmonyOS.
-- Dart tests primarily assert channel payloads, argument validation and platform gates; `runGuarded` has only a basic unsupported-platform body test. Checked-in Android JUnit and iOS `RunnerTests` are mostly template smoke tests, and the example integration test only checks `getPlatformVersion`. Compile/HAP builds likewise do not verify reporting. There is no automated substitute for exercising the example app on a real device and confirming crash delivery in the Bugly console.
+- Dart tests primarily assert channel payloads, argument validation and platform gates; `runGuarded` has only a basic unsupported-platform body test. Checked-in Android JUnit covers `getPlatformVersion` and unknown-method dispatch, iOS `RunnerTests` cover `getPlatformVersion`, the example integration test checks `getPlatformVersion`, and the example widget test checks the main demo sections. Compile/HAP builds likewise do not verify reporting. There is no automated substitute for exercising the example app on a real device and confirming crash delivery in the Bugly console.
 
 ## Lint and Style
 

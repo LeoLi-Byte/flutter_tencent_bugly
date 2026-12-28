@@ -16,9 +16,7 @@ part 'flutter_tencent_bugly_method_channel.dart';
 part 'flutter_tencent_bugly_platform_interface.dart';
 
 class FlutterTencentBugly {
-  Future<String?> getPlatformVersion() {
-    return FlutterTencentBuglyPlatform.instance.getPlatformVersion();
-  }
+  Future<String?> getPlatformVersion() => FlutterTencentBuglyPlatform.instance.getPlatformVersion();
 
   /// {@macro plugin.flutter_tencent_bugly.init}
   static Future<bool> init({
