@@ -57,10 +57,7 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
 
   onAttachedToAbility(binding: AbilityPluginBinding): void {
     this.uiAbility = binding.getAbility();
-    // 某些宿主的 AbilityAware 回调晚于 Dart init 到达，此时补一次关联，避免页面轨迹缺失。
-    if (this.initialized) {
-      Bugly.setInitUIAbility(this.uiAbility);
-    }
+    this.syncUIAbility();
   }
 
   onDetachedFromAbility(): void {
@@ -77,16 +74,22 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
         this.init(call, result);
         break;
       case 'setUserId':
-        this.setUserId(call, result);
+        this.setStringValue(call, result, 'value', (value: string): void => {
+          Bugly.updateUserId(value);
+        });
         break;
       case 'setUserTag':
         this.setUserTag(call, result);
         break;
       case 'setDeviceID':
-        this.setDeviceID(call, result);
+        this.setStringValue(call, result, 'value', (value: string): void => {
+          Bugly.updateDeviceId(value);
+        });
         break;
       case 'setDeviceModel':
-        this.setDeviceModel(call, result);
+        this.setStringValue(call, result, 'value', (value: string): void => {
+          Bugly.updateDeviceModel(value);
+        });
         break;
       case 'putUserData':
         this.putUserData(call, result);
@@ -107,7 +110,9 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
         this.setPerfMonitorsAble(call, result);
         break;
       case 'removeUserData':
-        this.removeUserData(call, result);
+        this.setStringValue(call, result, 'key', (value: string): void => {
+          Bugly.removeUserData(value);
+        });
         break;
       case 'clearUserData':
         Bugly.clearUserData();
@@ -187,9 +192,7 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
       await Bugly.init(this.appContext, builder);
       // 初始化后关联当前 UIAbility，避免初始化时页面回调尚未注册导致页面信息漏报
       this.initialized = true;
-      if (this.uiAbility !== null) {
-        Bugly.setInitUIAbility(this.uiAbility);
-      }
+      this.syncUIAbility();
       result.success(true);
     } catch (e) {
       this.initialized = false;
@@ -198,11 +201,14 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
     }
   }
 
-  /// 设置用户 ID
-  private setUserId(call: MethodCall, result: MethodResult): void {
-    this.ifNonBlankString(call, 'value', (value: string): void => {
-      Bugly.updateUserId(value);
-    });
+  /// 处理使用单个字符串参数的设置接口，并统一返回成功。
+  private setStringValue(
+    call: MethodCall,
+    result: MethodResult,
+    key: string,
+    apply: (value: string) => void
+  ): void {
+    this.ifNonBlankString(call, key, apply);
     result.success(true);
   }
 
@@ -222,22 +228,6 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
         return;
       }
     }
-    result.success(true);
-  }
-
-  /// 设置设备 ID
-  private setDeviceID(call: MethodCall, result: MethodResult): void {
-    this.ifNonBlankString(call, 'value', (value: string): void => {
-      Bugly.updateDeviceId(value);
-    });
-    result.success(true);
-  }
-
-  /// 设置设备型号
-  private setDeviceModel(call: MethodCall, result: MethodResult): void {
-    this.ifNonBlankString(call, 'value', (value: string): void => {
-      Bugly.updateDeviceModel(value);
-    });
     result.success(true);
   }
 
@@ -317,12 +307,12 @@ export default class FlutterTencentBuglyPlugin implements FlutterPlugin, MethodC
     result.success(true);
   }
 
-  /// 移除指定 key 的自定义数据
-  private removeUserData(call: MethodCall, result: MethodResult): void {
-    this.ifNonBlankString(call, 'key', (value: string): void => {
-      Bugly.removeUserData(value);
-    });
-    result.success(true);
+  /// 在初始化完成且 UIAbility 可用时建立关联，兼容 Ability 晚于 init 绑定的顺序。
+  private syncUIAbility(): void {
+    const ability = this.uiAbility;
+    if (this.initialized && ability !== null) {
+      Bugly.setInitUIAbility(ability);
+    }
   }
 
   /// 将 Dart 传入的构建类型 key 映射为原生 AppVersionMode 枚举，未知值返回 undefined

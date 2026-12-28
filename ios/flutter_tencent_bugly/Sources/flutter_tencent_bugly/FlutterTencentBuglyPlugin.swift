@@ -16,13 +16,13 @@ public class FlutterTencentBuglyPlugin: NSObject, FlutterPlugin {
         case "init":
             initialize(arguments, result: result)
         case "setUserId":
-            setUserId(arguments, result: result)
+            setStringValue(arguments, result: result) { Bugly.updateUserIdentifier($0) }
         case "setUserTag":
             setUserTag(arguments, result: result)
         case "setDeviceID":
-            setDeviceID(arguments, result: result)
+            setStringValue(arguments, result: result) { Bugly.updateDeviceIdentifier($0) }
         case "setVersion":
-            setVersion(arguments, result: result)
+            setStringValue(arguments, result: result) { Bugly.updateAppVersion($0) }
         case "putUserData":
             putUserData(arguments, result: result)
         case "postException":
@@ -85,27 +85,15 @@ public class FlutterTencentBuglyPlugin: NSObject, FlutterPlugin {
         result(true)
     }
 
-    /// 设置用户ID
-    private func setUserId(_ arguments: [String: Any], result: FlutterResult) {
-        arguments.ifNonBlankString("value") { Bugly.updateUserIdentifier($0) }
+    /// 处理使用单个 `value` 字符串的设置接口，并统一返回成功。
+    private func setStringValue(_ arguments: [String: Any], result: FlutterResult, apply: (String) -> Void) {
+        arguments.ifNonBlankString("value", apply)
         result(true)
     }
 
     /// 设置用户标签
     private func setUserTag(_ arguments: [String: Any], result: FlutterResult) {
         if let value = arguments["value"] as? NSNumber { Bugly.setTag(value.uintValue) }
-        result(true)
-    }
-
-    /// 设置设备ID
-    private func setDeviceID(_ arguments: [String: Any], result: FlutterResult) {
-        arguments.ifNonBlankString("value") { Bugly.updateDeviceIdentifier($0) }
-        result(true)
-    }
-
-    /// 设置版本号
-    private func setVersion(_ arguments: [String: Any], result: FlutterResult) {
-        arguments.ifNonBlankString("value") { Bugly.updateAppVersion($0) }
         result(true)
     }
 

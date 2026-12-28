@@ -29,13 +29,25 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
         when (call.method) {
             "getPlatformVersion" -> result.success("Android ${Build.VERSION.RELEASE}")
             "init" -> init(call, result)
-            "setUserId" -> setUserId(call, result)
+            "setUserId" -> setStringValue(call, result) {
+                CrashReport.setUserId(applicationContext, it)
+            }
             "setUserTag" -> setUserTag(call, result)
-            "setDeviceID" -> setDeviceID(call, result)
-            "setDeviceModel" -> setDeviceModel(call, result)
-            "setChannel" -> setChannel(call, result)
-            "setVersion" -> setVersion(call, result)
-            "setPackageName" -> setPackageName(call, result)
+            "setDeviceID" -> setStringValue(call, result) {
+                CrashReport.setDeviceId(applicationContext, it)
+            }
+            "setDeviceModel" -> setStringValue(call, result) {
+                CrashReport.setDeviceModel(applicationContext, it)
+            }
+            "setChannel" -> setStringValue(call, result) {
+                CrashReport.setAppChannel(applicationContext, it)
+            }
+            "setVersion" -> setStringValue(call, result) {
+                CrashReport.setAppVersion(applicationContext, it)
+            }
+            "setPackageName" -> setStringValue(call, result) {
+                CrashReport.setAppPackage(applicationContext, it)
+            }
             "putUserData" -> putUserData(call, result)
             "postException" -> postException(call, result)
             "testJavaCrash" -> testJavaCrash(result)
@@ -64,7 +76,9 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
         val strategy = CrashReport.UserStrategy(applicationContext)
 
         // 配置参数
-        withArg<Boolean>(call, "isDevelopmentDevice") { setIsDevelopmentDevice(it) }
+        withArg<Boolean>(call, "isDevelopmentDevice") {
+            CrashReport.setIsDevelopmentDevice(applicationContext, it)
+        }
         withNonEmptyStringArg(call, "channel") { strategy.appChannel = it }
         withNonEmptyStringArg(call, "version") { strategy.appVersion = it }
         withNonEmptyStringArg(call, "packageName") { strategy.appPackageName = it }
@@ -125,11 +139,9 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
         withArg<String>(call, key) { value -> if (value.isNotBlank()) block(value) }
     }
 
-    /**
-     * 设置用户ID
-     */
-    private fun setUserId(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setUserId(applicationContext, it) }
+    /** 处理使用单个 `value` 字符串的设置接口，并统一返回成功。 */
+    private fun setStringValue(call: MethodCall, result: Result, block: (String) -> Unit) {
+        withNonEmptyStringArg(call, "value", block)
         result.success(true)
     }
 
@@ -138,46 +150,6 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
      */
     private fun setUserTag(call: MethodCall, result: Result) {
         withArg<Int>(call, "value") { CrashReport.setUserSceneTag(applicationContext, it) }
-        result.success(true)
-    }
-
-    /**
-     * 设置设备ID
-     */
-    private fun setDeviceID(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setDeviceId(applicationContext, it) }
-        result.success(true)
-    }
-
-    /**
-     * 设置设备型号
-     */
-    private fun setDeviceModel(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setDeviceModel(applicationContext, it) }
-        result.success(true)
-    }
-
-    /**
-     * 设置渠道
-     */
-    private fun setChannel(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setAppChannel(applicationContext, it) }
-        result.success(true)
-    }
-
-    /**
-     * 设置版本号
-     */
-    private fun setVersion(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setAppVersion(applicationContext, it) }
-        result.success(true)
-    }
-
-    /**
-     * 设置包名
-     */
-    private fun setPackageName(call: MethodCall, result: Result) {
-        withNonEmptyStringArg(call, "value") { CrashReport.setAppPackage(applicationContext, it) }
         result.success(true)
     }
 
@@ -218,15 +190,6 @@ class FlutterTencentBuglyPlugin : FlutterPlugin, MethodCallHandler {
     private fun testJavaCrash(result: Result) {
         CrashReport.testJavaCrash()
         result.success(true)
-    }
-
-    /**
-     * 设置是否为开发设备
-     *
-     * 开发设备的 Crash 上报会被标记为"开发设备"，便于在 Bugly 后台过滤调试期间的数据。
-     */
-    private fun setIsDevelopmentDevice(value: Boolean) {
-        CrashReport.setIsDevelopmentDevice(applicationContext, value)
     }
 
     private companion object {

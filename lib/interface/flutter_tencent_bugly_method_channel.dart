@@ -1,7 +1,7 @@
 part of 'flutter_tencent_bugly.dart';
 
 /// [MethodChannelFlutterTencentBugly.runGuarded] 的异常处理配置。
-typedef _ExceptionFilter = ({FlutterExceptionHandler? onException, String? filterPattern, bool reportInDebugMode});
+typedef _ExceptionFilter = ({FlutterExceptionHandler? onException, RegExp? filterRegExp, bool reportInDebugMode});
 
 /// An implementation of [FlutterTencentBuglyPlatform] that uses method channels.
 class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
@@ -22,7 +22,7 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   bool Function(Object, StackTrace)? _previousPlatformOnError;
 
   @override
-  Future<String?> getPlatformVersion() async => methodChannel.invokeMethod<String>('getPlatformVersion');
+  Future<String?> getPlatformVersion() => methodChannel.invokeMethod<String>('getPlatformVersion');
 
   @override
   Future<bool> init({
@@ -54,52 +54,33 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   }
 
   @override
-  Future<void> setUserId(String value) async {
-    if (value.isBlank) return;
-    await _invoke('setUserId', <String, dynamic>{'value': value});
+  Future<void> setUserId(String value) => _invokeString('setUserId', value);
+
+  @override
+  Future<void> setUserTag(int value) {
+    if (value <= 0) return Future<void>.value();
+    return _invoke('setUserTag', <String, dynamic>{'value': value});
   }
 
   @override
-  Future<void> setUserTag(int value) async {
-    if (value <= 0) return;
-    await _invoke('setUserTag', <String, dynamic>{'value': value});
-  }
+  Future<void> setDeviceID(String value) => _invokeString('setDeviceID', value);
 
   @override
-  Future<void> setDeviceID(String value) async {
-    if (value.isBlank) return;
-    await _invoke('setDeviceID', <String, dynamic>{'value': value});
-  }
+  Future<void> setDeviceModel(String value) => _invokeString('setDeviceModel', value, enabled: _isAndroid || _isOHOS);
 
   @override
-  Future<void> setDeviceModel(String value) async {
-    if ((!_isAndroid && !_isOHOS) || value.isBlank) return;
-    await _invoke('setDeviceModel', <String, dynamic>{'value': value});
-  }
+  Future<void> setChannel(String value) => _invokeString('setChannel', value, enabled: _isAndroid);
 
   @override
-  Future<void> setChannel(String value) async {
-    if (!_isAndroid || value.isBlank) return;
-    await _invoke('setChannel', <String, dynamic>{'value': value});
-  }
+  Future<void> setVersion(String value) => _invokeString('setVersion', value, enabled: _isAndroid || _isIOS);
 
   @override
-  Future<void> setVersion(String value) async {
-    /// HarmonyOS 仅支持初始化时配置版本号，iOS / Android 支持初始化后更新
-    if ((!_isAndroid && !_isIOS) || value.isBlank) return;
-    await _invoke('setVersion', <String, dynamic>{'value': value});
-  }
+  Future<void> setPackageName(String value) => _invokeString('setPackageName', value, enabled: _isAndroid);
 
   @override
-  Future<void> setPackageName(String value) async {
-    if (!_isAndroid || value.isBlank) return;
-    await _invoke('setPackageName', <String, dynamic>{'value': value});
-  }
-
-  @override
-  Future<void> putUserData({required String key, required String value}) async {
-    if (key.isBlank || value.isBlank) return;
-    await _invoke('putUserData', <String, dynamic>{'key': key, 'value': value});
+  Future<void> putUserData({required String key, required String value}) {
+    if (key.isBlank || value.isBlank) return Future<void>.value();
+    return _invoke('putUserData', <String, dynamic>{'key': key, 'value': value});
   }
 
   @override
@@ -118,50 +99,51 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
   });
 
   @override
-  Future<void> testJavaCrash() async {
-    if (!_isAndroid) return;
-    await _invoke('testJavaCrash');
+  Future<void> testJavaCrash() {
+    if (!_isAndroid) return Future<void>.value();
+    return _invoke('testJavaCrash');
   }
 
   @override
-  Future<void> testCrash({required OhosCrashType type}) async {
-    await _invokeOhos('testCrash', <String, dynamic>{'type': type.key});
-  }
+  Future<void> testCrash({required OhosCrashType type}) =>
+      _invokeOhos('testCrash', <String, dynamic>{'type': type.key});
 
   @override
-  Future<void> updatePrivacyInfoAuthorized({required bool authorized}) async {
-    await _invokeOhos('updatePrivacyInfoAuthorized', <String, dynamic>{'authorized': authorized});
-  }
+  Future<void> updatePrivacyInfoAuthorized({required bool authorized}) =>
+      _invokeOhos('updatePrivacyInfoAuthorized', <String, dynamic>{'authorized': authorized});
 
   @override
-  Future<void> setCrashMonitorEnabled({required bool isFreeze, required bool enabled}) async {
-    await _invokeOhos('setCrashMonitorAble', <String, dynamic>{'isFreeze': isFreeze, 'isAble': enabled});
-  }
+  Future<void> setCrashMonitorEnabled({required bool isFreeze, required bool enabled}) =>
+      _invokeOhos('setCrashMonitorAble', <String, dynamic>{'isFreeze': isFreeze, 'isAble': enabled});
 
   @override
-  Future<void> setPerfMonitorsEnabled({required List<OhosPerfModule> modules, required bool enabled}) async {
-    if (modules.isEmpty) return;
-    await _invokeOhos('setPerfMonitorsAble', <String, dynamic>{
+  Future<void> setPerfMonitorsEnabled({required List<OhosPerfModule> modules, required bool enabled}) {
+    if (modules.isEmpty) return Future<void>.value();
+    return _invokeOhos('setPerfMonitorsAble', <String, dynamic>{
       'modules': modules.map((OhosPerfModule module) => module.key).toList(),
       'isAble': enabled,
     });
   }
 
   @override
-  Future<void> removeUserData({required String key}) async {
-    if (key.isBlank) return;
-    await _invokeOhos('removeUserData', <String, dynamic>{'key': key});
+  Future<void> removeUserData({required String key}) {
+    if (key.isBlank) return Future<void>.value();
+    return _invokeOhos('removeUserData', <String, dynamic>{'key': key});
   }
 
   @override
-  Future<void> clearUserData() async {
-    await _invokeOhos('clearUserData');
+  Future<void> clearUserData() => _invokeOhos('clearUserData');
+
+  /// 校验字符串参数与可选的平台开关，并统一按 `value` 键发送。
+  Future<void> _invokeString(String method, String value, {bool enabled = true}) {
+    if (!enabled || value.isBlank) return Future<void>.value();
+    return _invoke(method, <String, dynamic>{'value': value});
   }
 
   /// 统一的通道调用入口：不支持的平台直接跳过，不再向原生侧发消息。
-  Future<void> _invoke(String method, [Map<String, dynamic>? arguments]) async {
-    if (!_isSupportPlatform) return;
-    await methodChannel.invokeMethod<void>(method, arguments);
+  Future<void> _invoke(String method, [Map<String, dynamic>? arguments]) {
+    if (!_isSupportPlatform) return Future<void>.value();
+    return methodChannel.invokeMethod<void>(method, arguments);
   }
 
   /// 仅在 HarmonyOS 上调用对应通道，其他平台直接完成。
@@ -178,9 +160,17 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
     bool reportInDebugMode = false,
   }) {
     if (_isSupportPlatform) {
+      RegExp? filterRegExp;
+      if (filterPattern != null) {
+        try {
+          filterRegExp = RegExp(filterPattern);
+        } on FormatException {
+          // 非法正则按“不过滤”处理；编译一次，避免每条异常重复解析。
+        }
+      }
       final _ExceptionFilter filter = (
         onException: onException,
-        filterPattern: filterPattern,
+        filterRegExp: filterRegExp,
         reportInDebugMode: reportInDebugMode,
       );
       _installErrorHandlers(filter);
@@ -229,23 +219,17 @@ class MethodChannelFlutterTencentBugly extends FlutterTencentBuglyPlatform {
 
     /// 不上报的规则判断
     if (!filter.reportInDebugMode && kDebugMode) return;
-    final String? pattern = filter.filterPattern;
-    if (pattern != null) {
+    final RegExp? filterRegExp = filter.filterRegExp;
+    if (filterRegExp != null) {
       try {
-        if (RegExp(pattern).hasMatch(error.toString())) return;
+        if (filterRegExp.hasMatch(error.toString())) return;
       } on FormatException {
-        // 非法正则不应让异常处理器再次抛出；按“不过滤”处理。
+        // 异常对象的 toString 不应让异常处理器再次抛出；按“不过滤”处理。
       }
     }
 
-    // 通道上报是异步操作；失败必须在当前 Future 内吞掉，避免再次进入 Zone 形成循环。
-    unawaited(
-      postException(
-        type: error.runtimeType,
-        message: error,
-        detail: details.stack ?? StackTrace.current,
-      ).onError((Object _, StackTrace _) {}),
-    );
+    // 通道上报是异步操作；忽略失败，避免再次进入 Zone 形成循环。
+    postException(type: error.runtimeType, message: error, detail: details.stack ?? StackTrace.current).ignore();
   }
 
   /// 判断是否是支持的平台

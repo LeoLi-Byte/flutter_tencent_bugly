@@ -129,7 +129,7 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
   void _addLog(String message) {
     if (!mounted) return;
     final String time = DateTime.now().toString().substring(11, 19);
-    setState(() => _logs.insert(0, '[$time] $message'));
+    setState(() => _logs.add('[$time] $message'));
   }
 
   /// 执行一个插件调用并记录结果
@@ -376,7 +376,7 @@ class _BuglyHomePageState extends State<BuglyHomePage> {
                     padding: const EdgeInsets.all(8),
                     itemCount: _logs.length,
                     itemBuilder: (BuildContext context, int index) =>
-                        Text(_logs[index], style: Theme.of(context).textTheme.bodySmall),
+                        Text(_logs[_logs.length - 1 - index], style: Theme.of(context).textTheme.bodySmall),
                   ),
           ),
         ],
