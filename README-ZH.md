@@ -37,7 +37,7 @@
 
 ```yaml
 dependencies:
-  flutter_tencent_bugly: ^1.0.0
+  flutter_tencent_bugly: ^1.1.1
 ```
 
 ```dart

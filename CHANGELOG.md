@@ -1,3 +1,16 @@
+## 1.1.1
+
+### Changed
+
+* Simplified repeated method-channel setter handling in Dart, Android, iOS and HarmonyOS, and
+  removed redundant asynchronous forwarding without changing the public API or channel protocol.
+* Cached `runGuarded` exclusion regular expressions and simplified asynchronous exception
+  reporting to reduce work on the exception-reporting path.
+* Centralized HarmonyOS UIAbility association after initialization and Ability binding.
+* Improved example log insertion performance while preserving newest-first display.
+* Clarified iOS privacy manifest resource documentation; Bugly's own Required Reason API
+  declarations continue to be provided by the bundled SDK.
+
 ## 1.1.0
 
 ### Features
